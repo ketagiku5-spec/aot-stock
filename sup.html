@@ -108,7 +108,7 @@ h2.sec small{font-size:13px;color:var(--soft);font-weight:500}
 
     <h2 class="sec">督導簽核</h2>
     <div class="signbox" id="signbox">
-      <p style="margin:0">確認上面的點收數量、差異與瑕疵都已經紀錄無誤後，在這裡簽名。簽名會連同當天的點收明細一起存到公司後台。</p>
+      <p style="margin:0">確認上面的點收數量、差異與瑕疵都已經紀錄無誤後，在這裡簽名。送出後會產生一份簽核單 PDF（總表、明細、瑕疵、說明與簽名），存到公司後台歸檔。</p>
       <label for="sname">督導姓名</label><input id="sname" autocomplete="name">
       <label for="snote">差異說明／備註 <span class="hint" id="noteneed"></span></label>
       <textarea id="snote" placeholder="例如：杯墊-進擊的巨人少 2 件，已拍照回報公司"></textarea>
@@ -320,7 +320,7 @@ $('sign').addEventListener('click', async () => {
     const j = await call({action:'sign', id:uid(), date:R.date, brand:R.brand, name, note, confirm:true, sig:sigPng()});
     R = j.review; draw();
     clearPad(); $('sconfirm').checked = false; $('snote').value = '';
-    msg('signmsg', PRACTICE ? '練習簽核完成（只存在這台裝置，沒有送到後台）。' : '簽核完成，已存到公司後台。', 'ok');
+    msg('signmsg', PRACTICE ? '練習簽核完成（只存在這台裝置，沒有送到後台）。' : '簽核完成，簽名與整份簽核單（PDF）已存到公司後台。', 'ok');
     try { localStorage.setItem('sup.name', name); } catch(e) {}
   } catch(err) {
     msg('signmsg', err.message === 'PIN' ? '督導密碼已失效，請重新整理頁面再登入。' : '送出失敗：' + err.message, 'err');
