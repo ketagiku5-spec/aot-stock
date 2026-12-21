@@ -99,8 +99,12 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .morebox{display:grid;gap:10px;margin-top:8px}
 .morebox .row2{display:flex;gap:8px;flex-wrap:wrap}
 .adj{display:grid;gap:6px}
-.adjrow{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;gap:8px;align-items:center;background:var(--panel);border-radius:10px;padding:6px 8px 6px 12px}
-.adjrow span{font-weight:700}.adjrow b{font-size:20px;margin-left:6px;font-variant-numeric:tabular-nums}
+.adjrow{display:grid;grid-template-columns:minmax(0,1fr) 52px 88px 52px;gap:8px;align-items:center;background:var(--panel);border-radius:10px;padding:6px 8px 6px 14px}
+.adjrow label{font-weight:700;font-size:17px}
+.adjrow button{min-height:48px;font-size:24px;padding:0;line-height:1}
+.adjin{width:100%;min-height:48px;font-size:22px;font-weight:900;text-align:center;border:2px solid var(--ink);border-radius:10px;background:var(--bg);font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.adjin::-webkit-outer-spin-button,.adjin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.undo{justify-self:start}
 .qty select{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--bg);font-size:16px}
 #moveform input{width:80px;min-height:48px;font-size:20px;font-weight:900;text-align:center;border:1px solid var(--line);border-radius:10px}
 .qty{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -143,6 +147,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .postbox{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 .postbox button{width:100%;min-height:52px;font-size:16px;background:var(--bg);border:2px solid var(--red)}
 .postbox .hint{margin:8px 0 0}
+.nums .dn strong{color:var(--red)}
 .postnote{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:15px}
 
 .sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
@@ -238,7 +243,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-21e</span>
+        <span class="hint" style="align-self:center">版本 2026-12-21f</span>
       </div>
     </aside>
   </section>
@@ -262,8 +267,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
   <div class="sheetin">
     <h2 id="dtitle">登記瑕疵 <button type="button" id="dclose" aria-label="關閉">✕</button></h2>
     <p id="dname" style="margin:6px 0 0;font-size:18px;font-weight:700"></p>
-    <p class="postnote" id="dpost" hidden>點收後才發現的瑕疵：只留下紀錄給公司判定，<b>不會改變點收的大貨數量</b>。</p>
-    <label class="conv" id="dconvwrap"><input type="checkbox" id="dconv" checked><span id="dconvtext"></span></label>
+    <p class="postnote" id="dpost">瑕疵品仍算在大貨數量裡，這裡只留紀錄和照片給公司判定，<b>不會改變點收數量</b>。</p>
     <h3>原因（可複選）</h3>
     <div class="chips" id="dreasons"></div>
     <h3>數量</h3>
@@ -295,6 +299,8 @@ let cfg = LS('cfg') || {};
 let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, hist:[]}, LS('ui') || {});
 if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
 if (!S.hist) S.hist = [];
+if (S.type !== 'g' && S.type !== 's') S.type = 'g';
+S.hist = S.hist.filter(h => h.t === 'g' || h.t === 's');
 let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[]}, LS('queue') || {});
 let P = [], byKey = {}, byB = {};
 let server = {totals:{}, samples:{}, defects:{}};
@@ -306,11 +312,12 @@ const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0');
 const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length;
 
 function cnt(p){
-  const k = key(p), t = (server.totals || {})[k] || [0,0,0], c = {g:t[0], s:t[1], d:t[2]};
-  Q.ops.forEach(o => { if (o.brand + '|' + o.i === k) c[o.t] = Math.max(0, c[o.t] + o.q); });
+  // 點收數量只有大貨、備品兩類；瑕疵品算在大貨裡，瑕疵件數另外看瑕疵紀錄（defInfo）
+  const k = key(p), t = (server.totals || {})[k] || [0,0], c = {g:t[0] || 0, s:t[1] || 0};
+  Q.ops.forEach(o => { if (o.brand + '|' + o.i === k && (o.t === 'g' || o.t === 's')) c[o.t] = Math.max(0, c[o.t] + o.q); });
   return c;
 }
-const tot = p => { const c = cnt(p); return c.g + c.s + c.d; };
+const tot = p => { const c = cnt(p); return c.g + c.s; };
 function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand + '|' + s.i === k).pop(); return q ? q.v : !!(server.samples || {})[k]; }
 function defInfo(p){
   const k = key(p), o = Object.assign({n:0, q:0, r:[], pq:0}, (server.defects || {})[k] || {});
@@ -332,7 +339,7 @@ const brandP = () => P.filter(p => p.brand === S.brand);
 function practiceApi(body){
   const st = Object.assign({totals:{}, samples:{}, defects:{}}, LS('pserver') || {});
   const acked = [];
-  (body.ops || []).forEach(o => { acked.push(o.id); const k = o.brand + '|' + o.i, t = st.totals[k] || [0,0,0], j = {g:0,s:1,d:2}[o.t]; t[j] = Math.max(0, t[j] + o.q); st.totals[k] = t; });
+  (body.ops || []).forEach(o => { acked.push(o.id); const k = o.brand + '|' + o.i, t = st.totals[k] || [0,0], j = {g:0,s:1}[o.t]; if (j === undefined) return; t[j] = Math.max(0, t[j] + o.q); st.totals[k] = t; });
   (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
   (body.boxes || []).forEach(b => acked.push(b.id));
   if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[], pq:0}; o.n++; o.q += d.qty; if (d.stage === 'post') o.pq = (o.pq || 0) + d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
@@ -472,7 +479,7 @@ function boxCheck(items){
 
 // ---------------- views
 function typeBtns(){
-  return `<div class="types" role="group" aria-label="掃描時記為">${['g','s','d'].map(t => `<button type="button" data-t="${t}" aria-pressed="${S.type===t}">${TN[t]}</button>`).join('')}</div>
+  return `<div class="types" role="group" aria-label="掃描時記為">${['g','s'].map(t => `<button type="button" data-t="${t}" aria-pressed="${S.type===t}">${TN[t]}</button>`).join('')}</div>
     <p class="modehint">現在每掃一次記為 <b>${TN[S.type]}</b>。拆到備品箱時先切「備品」，按「這箱點完」後會自動切回大貨。</p>`;
 }
 function boxList(){
@@ -488,29 +495,17 @@ function viewRecv(p, bump, callSample){
     <div class="meta"><span>條碼 <b>${esc(p.b || '無條碼')}</b></span><span>外箱 <b>${esc(p.box || '—')}</b></span>${p.l ? `<span class="tag">${esc(p.l)}</span>` : ''}</div>
     <div class="count ${bump ? 'bump' : ''}"><strong>${t}</strong><span>/ 櫃單 ${p.eq || '—'} 件</span></div>
     <div class="state ${st[0] === 'ok' ? 'ok' : st[0] === 'bad' ? 'bad' : 'mid'}">${esc(st[1])}${p.eb ? `・櫃單 ${p.eb} 箱` : ''}</div>
-    <div class="bar" aria-hidden="true"><i class="g" style="width:${c.g/max*100}%"></i><i class="s" style="width:${c.s/max*100}%"></i><i class="d" style="width:${c.d/max*100}%"></i></div>
-    <div class="nums"><div><span>大貨</span><strong>${c.g}</strong></div><div><span>備品</span><strong>${c.s}</strong></div><div><span>瑕疵</span><strong>${c.d}</strong></div></div>
+    <div class="bar" aria-hidden="true"><i class="g" style="width:${c.g/max*100}%"></i><i class="s" style="width:${c.s/max*100}%"></i></div>
+    <div class="nums"><div><span>大貨</span><strong>${c.g}</strong></div><div><span>備品</span><strong>${c.s}</strong></div><div class="dn"><span>其中瑕疵</span><strong>${di.q}</strong></div></div>
     ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}</div>` : ''}
     <div style="margin-top:14px">${typeBtns()}</div>
     ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''} ${callSample ? 'call' : ''}">${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}<button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
-    <details class="more" ${S.moreOpen ? 'open' : ''}><summary>更多：修正數量、復原、手動輸入</summary>
+    <details class="more" ${S.moreOpen ? 'open' : ''}><summary>數量不對？在這裡修正</summary>
       <div class="morebox">
-        <div class="adj">${['g','s','d'].map(t => `<div class="adjrow"><span>${TN[t]} <b>${c[t]}</b></span><button type="button" data-adj="${t}" data-n="-1" aria-label="${TN[t]}減 1">−1</button><button type="button" data-adj="${t}" data-n="1" aria-label="${TN[t]}加 1">+1</button></div>`).join('')}</div>
-        <form class="qty" id="entry">
-          <select id="esign" aria-label="加或減"><option value="1">加</option><option value="-1">減</option></select>
-          <input id="qty" type="number" inputmode="numeric" min="1" value="1" aria-label="件數"><span>件</span>
-          <select id="etype" aria-label="類別">${['g','s','d'].map(t => `<option value="${t}" ${S.type === t ? 'selected' : ''}>${TN[t]}</option>`).join('')}</select>
-          <button type="submit" class="go">確認</button>
-        </form>
-        <form class="qty" id="moveform">
-          <span>把</span><input id="mqty" type="number" inputmode="numeric" min="1" value="1" aria-label="移動件數"><span>件</span>
-          <select id="mfrom" aria-label="從哪一類">${['g','s','d'].map(t => `<option value="${t}">${TN[t]}</option>`).join('')}</select>
-          <span>改成</span>
-          <select id="mto" aria-label="改成哪一類">${['g','s','d'].map(t => `<option value="${t}" ${t === 's' ? 'selected' : ''}>${TN[t]}</option>`).join('')}</select>
-          <button type="submit">改類別</button>
-        </form>
-        <div class="row2"><button type="button" id="undo">復原上一個動作</button></div>
-        <p class="hint" style="margin:0">−1／+1 用在掃錯、漏掃；「改類別」用在掃成大貨其實是備品之類的情況；手動加用在條碼破損、沒有條碼的商品。改瑕疵數量不會刪除已送出的瑕疵照片紀錄。</p>
+        <p class="hint" style="margin:0">直接把數字改成實際件數，或按 −／＋ 調整。</p>
+        <div class="adj">${['g','s'].map(t => `<div class="adjrow"><label for="set-${t}">${TN[t]}</label><button type="button" data-adj="${t}" data-n="-1" aria-label="${TN[t]}減 1">−</button><input id="set-${t}" class="adjin" data-set="${t}" type="number" inputmode="numeric" min="0" max="9999" value="${c[t]}" aria-label="${TN[t]}實際件數"><button type="button" data-adj="${t}" data-n="1" aria-label="${TN[t]}加 1">＋</button></div>`).join('')}</div>
+        <button type="button" id="undo" class="undo">↶ 復原上一個動作</button>
+        <p class="hint" style="margin:0">掃成大貨其實是備品：大貨減、備品加。沒有條碼的商品：直接填件數。</p>
       </div>
     </details>
     ${boxList()}</div>`;
@@ -522,7 +517,7 @@ function viewLook(p){
     <div class="meta">${p.l ? `<span class="tag">${esc(p.l)}</span>` : '<span>不限購</span>'}</div>
     <dl class="info"><dt>售價</dt><dd>${esc(p.p)}</dd><dt>國際條碼</dt><dd>${esc(p.b || '無條碼')}</dd><dt>產品編號</dt><dd>${esc(p.c)}</dd>
     <dt>外箱標示</dt><dd>${esc(p.box || '本批未到貨')}</dd><dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
-    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}・瑕疵 ${c.d}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? '已撿 6 件' : (p.eq ? '尚未撿' : '—')}</dd>
+    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? '已撿 6 件' : (p.eq ? '尚未撿' : '—')}</dd>
     <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) : '無'}</dd></dl>
     ${p.eq ? `<div class="postbox"><button type="button" class="bdefect" id="postdefect">登記瑕疵（點收後才發現）</button><p class="hint">上架、銷售時才發現的瑕疵用這裡登記。只做紀錄，不會改變點收的大貨數量。</p></div>` : ''}</div>`;
 }
@@ -540,7 +535,8 @@ function render(bump, callSample){
   if (!has) return;
   document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.id === 'mode-' + S.mode));
   const p = byKey[S.cur]?.brand === S.brand ? byKey[S.cur] : null;
-  $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample) : viewLook(p);
+  const ae = document.activeElement, typing = ae && ae.classList?.contains('adjin') && $('main').contains(ae);
+  if (!typing) $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample) : viewLook(p);
   const n = Object.values(S.box).reduce((a, q) => a + q, 0);
   $('binfo').innerHTML = `第 ${S.boxNo} 箱・已掃 ${n} 件<small>${esc(S.who || '請先填點貨人')}</small>`;
 
@@ -565,14 +561,9 @@ function openDefect(stage){
   const p = byKey[S.cur];
   if (!p || p.brand !== S.brand) { beep(false); msg('請先掃要登記瑕疵的商品，再按「登記瑕疵」。', 'err'); return; }
   if (!S.who) { msg(post ? '請先在上方輸入你的名字，再登記瑕疵' : '請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  const from = S.lastAdd?.k === key(p) && S.lastAdd.t !== 'd' ? S.lastAdd.t : 'g';
-  const canConv = !post && cnt(p)[from] > 0;
-  D = {p, from, reasons:[], qty:1, photos:[], post};
+  D = {p, reasons:[], qty:1, photos:[], post};
   $('dtitle').firstChild.textContent = post ? '登記瑕疵（點收後發現） ' : '登記瑕疵 ';
-  $('dpost').hidden = !post;
   $('dname').textContent = p.n;
-  $('dconvwrap').hidden = !canConv; $('dconv').checked = canConv;
-  $('dconvtext').textContent = `這件剛剛已掃成${TN[from]}，改記為瑕疵（不勾選則直接加一件瑕疵）`;
   $('dnote').value = ''; $('derr').textContent = '';
   drawDefect();
   $('sheet').hidden = false;
@@ -625,16 +616,7 @@ $('dsend').addEventListener('click', () => {
   if (!D.reasons.length) { $('derr').textContent = '請至少選一個原因。'; return; }
   if (D.reasons.includes('其他') && !note) { $('derr').textContent = '選了「其他」，請在補充說明寫原因。'; return; }
   if (!D.photos.length) { $('derr').textContent = '請至少拍 1 張照片。'; return; }
-  const conv = !D.post && !$('dconvwrap').hidden && $('dconv').checked;
-  let q = D.qty;
-  if (D.post) {
-    // 點收後才發現：大貨數量在點收時已經確定，這裡只留瑕疵紀錄，不動點收數量
-  } else if (conv) {
-    q = Math.min(D.qty, cnt(p)[D.from]);
-    add(p, -q, D.from, true); add(p, q, 'd', true);
-    S.hist.push({k:key(p), t:'d', q, from:D.from});
-    if (q < D.qty) add(p, D.qty - q, 'd', true), S.hist.push({k:key(p), t:'d', q:D.qty - q});
-  } else { add(p, D.qty, 'd', true); S.hist.push({k:key(p), t:'d', q:D.qty}); }
+  // 瑕疵品仍算在大貨裡：登記只留紀錄，不動點收數量
   saveUI();
   Q.defects.push({id:uid(), brand:p.brand, i:p.i, qty:D.qty, reasons:D.reasons, note, who:S.who, dev:S.dev, box:D.post ? '' : S.dev + '-' + S.boxNo, at:stamp(), photos:D.photos, stage:D.post ? 'post' : 'recv'});
   saveQ();
@@ -673,36 +655,26 @@ document.addEventListener('click', e => {
   if (a && p) {
     const ty = a.dataset.adj, n = +a.dataset.n;
     if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-    if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　目前大貨 ${cnt(p).g}・備品 ${cnt(p).s}・瑕疵 ${cnt(p).d}`, 'info'); }
+    if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　目前大貨 ${cnt(p).g}・備品 ${cnt(p).s}`, 'info'); }
     else msg(TN[ty] + ' 已經是 0，不能再減。', 'err');
   }
   if (e.target.id === 'undo') undo();
   if (e.target.id === 'postdefect') openDefect('post');
 });
-document.addEventListener('submit', e => {
-  if (e.target.id !== 'entry') return; e.preventDefault();
+function setCount(inp){
   const p = byKey[S.cur]; if (!p) return;
-  const raw = $('qty').value.trim();
-  if (/^\d{8,14}$/.test(raw)) { $('qty').value = 1; find(raw, true); return; }
-  const q = parseInt(raw, 10);
-  if (!q || q < 1 || q > 5000) { msg('請輸入 1 到 5000 的數量', 'err'); return; }
-  if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  const ty = $('etype').value, sign = +$('esign').value;
-  if (!add(p, sign * q, ty)) { msg(`${TN[ty]} 只有 ${cnt(p)[ty]} 件，不能減 ${q} 件。`, 'err'); return; }
-  render(true); msg(`${p.n} ${TN[ty]} ${sign > 0 ? '+' : '−'}${q}　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info'); $('scan').focus();
-});
-document.addEventListener('submit', e => {
-  if (e.target.id !== 'moveform') return; e.preventDefault();
-  const p = byKey[S.cur]; if (!p) return;
-  const q = parseInt($('mqty').value, 10), from = $('mfrom').value, to = $('mto').value;
-  if (!q || q < 1) { msg('請輸入件數', 'err'); return; }
-  if (from === to) { msg('「改成」要選不同的類別', 'err'); return; }
-  if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  if (cnt(p)[from] < q) { msg(`${TN[from]} 只有 ${cnt(p)[from]} 件，不能改 ${q} 件。`, 'err'); return; }
-  add(p, -q, from, true); add(p, q, to, true);
-  S.hist.push({k:key(p), t:to, q, from}); saveUI();
-  render(true); msg(`${p.n}：${q} 件${TN[from]}改成${TN[to]}`, 'info');
-});
+  const t = inp.dataset.set, raw = inp.value.trim(), have = cnt(p)[t];
+  if (/^\d{8,14}$/.test(raw)) { inp.value = have; inp.blur(); find(raw, true); return; }   // 掃描器掃進這個框：當作掃描
+  const v = parseInt(raw, 10);
+  if (raw === '' || isNaN(v) || v < 0 || v > 9999) { inp.value = have; msg('請輸入 0 到 9999 的件數', 'err'); return; }
+  if (v === have) return;
+  if (!S.who) { inp.value = have; msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
+  add(p, v - have, t);
+  render(true);
+  msg(`${p.n} ${TN[t]}改成 ${v} 件（${v > have ? '+' : '−'}${Math.abs(v - have)}）　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info');
+}
+document.addEventListener('change', e => { if (e.target.classList?.contains('adjin')) setCount(e.target); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('adjin')) { e.preventDefault(); e.target.blur(); } });
 function undo(){
   const h = S.hist.pop(); if (!h) { msg('沒有可以復原的動作', 'info'); return; }
   const p = byKey[h.k]; if (!p) return;
@@ -711,7 +683,7 @@ function undo(){
   else ok = add(p, -h.q, h.t, true);
   if (!ok) { S.hist.push(h); msg('無法復原：數量已經是 0', 'err'); return; }
   saveUI(); render();
-  msg('已復原：' + p.n + (h.from ? ` ${h.q} 件${TN[h.t]}改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + (h.t === 'd' ? '（瑕疵照片紀錄仍保留在後台，需要的話請公司刪除）' : ''), 'info');
+  msg('已復原：' + p.n + (h.from ? ` ${h.q} 件${TN[h.t]}改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + '', 'info');
 }
 document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.id.slice(5); saveUI(); render(); $('scan').focus(); }));
 $('who').addEventListener('change', e => { S.who = e.target.value.trim(); saveUI(); render(); $('scan').focus(); });

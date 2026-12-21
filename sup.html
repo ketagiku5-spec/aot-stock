@@ -185,9 +185,9 @@ function draw(){
 
   const stats = `<div class="stats">
     <div class="stat"><span>當日點收品項</span><b>${r.items.length}</b><small>尚未點的品項 ${r.todo}</small></div>
-    <div class="stat"><span>當日點收件數</span><b>${fmt(t.g + t.s + t.d)}</b><small>大貨 ${fmt(t.g)}・備品 ${fmt(t.s)}・瑕疵 ${fmt(t.d)}</small></div>
+    <div class="stat"><span>當日點收件數</span><b>${fmt(t.g + t.s)}</b><small>大貨 ${fmt(t.g)}・備品 ${fmt(t.s)}</small></div>
     <div class="stat ${t.diffItems ? 'bad' : ''}"><span>數量有差異的品項</span><b>${t.diffItems}</b><small>和櫃單比，有多有少</small></div>
-    <div class="stat ${r.defects.length ? 'bad' : ''}"><span>瑕疵登記</span><b>${r.defects.length} 筆</b><small>${fmt(r.defects.reduce((a, d) => a + d.q, 0))} 件</small></div>
+    <div class="stat ${r.defects.length ? 'bad' : ''}"><span>瑕疵登記</span><b>${r.defects.length} 筆</b><small>${fmt(t.d)} 件，含在大貨內</small></div>
     <div class="stat ${r.badBoxes.length ? 'bad' : ''}"><span>箱入數不符</span><b>${r.badBoxes.length} 箱</b><small>當日共點 ${r.boxes} 箱</small></div>
     <div class="stat"><span>點貨人</span><b style="font-size:17px">${esc(r.who.join('、') || '—')}</b></div>
   </div>`;
@@ -195,11 +195,11 @@ function draw(){
   const rows = r.items.filter(x => !onlyDiff || x.diff !== 0);
   const items = r.items.length ? `<label class="filter"><input type="checkbox" id="onlydiff" ${onlyDiff ? 'checked' : ''}>只看有差異的品項</label>
     <div class="its">${rows.map(x => `<div class="it ${x.diff ? 'bad' : ''}">
-      <div class="itn"><b>${esc(x.n)}</b><span class="sub">點貨人 ${esc(x.who.join('、') || '—')}${x.def ? `・瑕疵登記 ${x.def} 件` : ''}</span></div>
+      <div class="itn"><b>${esc(x.n)}</b><span class="sub">點貨人 ${esc(x.who.join('、') || '—')}${x.def ? `・其中瑕疵 ${x.def} 件` : ''}</span></div>
       <span class="diff ${x.diff ? 'bad' : 'ok'}">${x.diff > 0 ? '多 ' + x.diff : x.diff < 0 ? '少 ' + (-x.diff) : '相符'}</span>
-      <div class="itq"><span>當日 大貨／備品／瑕疵<b>${x.today[0]}／${x.today[1]}／${x.today[2]}</b></span><span>累計實收／櫃單<b>${fmt(x.all)}／${x.eq ? fmt(x.eq) : '—'}</b></span><span>大貨樣<b>${x.sample ? '已撿 6 件' : x.eq && !x.diff ? '<em>未撿</em>' : '—'}</b></span></div>
+      <div class="itq"><span>當日 大貨／備品<b>${x.today[0]}／${x.today[1]}</b></span><span>累計實收／櫃單<b>${fmt(x.all)}／${x.eq ? fmt(x.eq) : '—'}</b></span><span>大貨樣<b>${x.sample ? '已撿 6 件' : x.eq && !x.diff ? '<em>未撿</em>' : '—'}</b></span></div>
     </div>`).join('') || '<p class="empty">沒有差異品項</p>'}</div>
-    <p class="hint">「差異」是這個品項到目前為止的累計實收（大貨＋備品＋瑕疵）和櫃單應到數量相比。</p>` : '<p class="empty">這一天沒有點貨掃描紀錄。</p>';
+    <p class="hint">「差異」是這個品項到目前為止的累計實收（大貨＋備品）和櫃單應到數量相比。瑕疵品算在大貨裡，不另外扣。</p>` : '<p class="empty">這一天沒有點貨掃描紀錄。</p>';
 
   const defects = r.defects.length ? `<div class="cards">${r.defects.map(d => `<div class="card"><div class="top"><span>${esc(d.n)}<span class="tag ${d.stage.indexOf('點收後') === 0 ? 'post' : ''}">${esc(d.stage.indexOf('點收後') === 0 ? '點收後發現' : '點收時')}</span></span><span>${d.q} 件</span></div>
       <div>${esc(d.r)}${d.note ? '：' + esc(d.note) : ''}</div>
