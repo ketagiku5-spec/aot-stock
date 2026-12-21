@@ -9,111 +9,152 @@
 <style>
 :root{color-scheme:light;--bg:#fff;--panel:#f4f4f2;--ink:#16181b;--soft:#5a5f66;--line:#dcdcd8;--red:#c8102e;--redbg:#fde8eb;--ok:#1d7a3e;--okbg:#e4f4ea;--warn:#a35d00;--warnbg:#fff1dc;--dark:#16181b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans TC',system-ui,sans-serif;overflow-x:clip}
-button,input{font:inherit;color:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans TC',system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:700}
 button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 h1,h2,h3{margin:0;line-height:1.15}
 [hidden]{display:none!important}
 .hint{font-size:14px;color:var(--soft);margin:8px 2px 0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{background:var(--dark);color:#f3f1ec;padding:12px clamp(14px,3vw,32px)}
-.hrow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;max-width:1240px;margin:0 auto}
-.brand h1{font-size:clamp(19px,2.4vw,26px);font-weight:900;color:#fff}
+header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
+.hrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;max-width:1240px;margin:0 auto}
+.brand h1{font-size:clamp(18px,2.4vw,24px);font-weight:900;color:#fff}
 .tabs{display:flex;gap:6px}
-.tabs button{background:transparent;border-color:#3b3e44;color:#cfcac2}
+.tabs button{background:transparent;border-color:#3b3e44;color:#cfcac2;min-height:40px}
 .tabs button[aria-pressed=true]{background:#fff;color:#16181b;border-color:#fff}
 .who{display:flex;align-items:center;gap:8px;color:#cfcac2;font-size:14px}
 .who input{width:110px;min-height:40px;border-radius:8px;border:1px solid #3b3e44;background:#24262b;color:#fff;padding:0 10px;font-size:16px}
 .sync{font-size:13px;padding:3px 10px;border-radius:99px;background:#2b2e33;color:#cfcac2;white-space:nowrap}
 .sync.ok{background:#1d4d2e;color:#c9f0d6}.sync.wait{background:#5a3d0a;color:#ffe2ad}.sync.err{background:#6b1020;color:#ffd0d7}
+.modebar{position:sticky;top:0;z-index:6;padding:8px clamp(14px,3vw,32px);font-weight:900;font-size:17px;text-align:center;color:#fff}
+.modebar.s{background:var(--warn)}.modebar.d{background:var(--red)}
 
-.wrap{max-width:1240px;margin:0 auto;padding:18px clamp(14px,3vw,32px) 48px}
-.modes{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.wrap{max-width:1240px;margin:0 auto;padding:16px clamp(14px,3vw,32px) 24px}
+.modes{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .modes button{font-size:17px;padding:0 22px;min-height:48px}
 .modes button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 .scanbar{display:flex;gap:10px;flex-wrap:wrap;background:var(--panel);border:2px solid var(--ink);border-radius:14px;padding:10px}
-.scanbar input{flex:1 1 240px;min-height:56px;font-size:22px;font-weight:700;border:0;background:transparent;padding:0 12px}
+.scanbar input{flex:1 1 220px;min-height:54px;font-size:21px;font-weight:700;border:0;background:transparent;padding:0 12px}
 .scanbar input::placeholder{font-weight:500;color:var(--soft)}
-.scanbar.flash{animation:fl .6s}
-@keyframes fl{0%{border-color:var(--red);background:var(--redbg)}100%{}}
-.cambtn{background:var(--ink);color:#fff;border-color:var(--ink);min-height:56px;padding:0 20px}
-.msg{margin-top:12px;padding:12px 16px;border-radius:10px;font-weight:700;display:none}
+.cambtn{background:var(--ink);color:#fff;border-color:var(--ink);min-height:54px;padding:0 18px}
+.msg{margin-top:10px;padding:12px 16px;border-radius:10px;font-weight:700;display:none}
 .msg.show{display:block}.msg.err{background:var(--redbg);color:var(--red)}.msg.ok{background:var(--okbg);color:var(--ok)}.msg.info{background:var(--warnbg);color:var(--warn)}
 .picks{display:flex;flex-direction:column;margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .picks button{border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:left;font-weight:500;display:flex;justify-content:space-between;gap:12px}
 
-.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:18px;align-items:start}
+.cam{position:sticky;top:0;z-index:5;height:min(40vh,340px);margin-top:12px;background:#000;border-radius:14px;overflow:hidden}
+.modebar:not([hidden]) ~ .wrap .cam{top:42px}
+.cam #reader{width:100%;height:100%}
+.cam #reader video{width:100%!important;height:100%!important;object-fit:cover}
+.camtop{position:absolute;top:8px;right:8px;z-index:2}
+.camtop button{background:#fff;color:#16181b;border:0;min-height:40px}
+.camfeed{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;background:rgba(0,0,0,.7);color:#fff;border-radius:10px;padding:8px 12px;font-size:16px;font-weight:700;text-align:center}
+.flash{position:fixed;inset:0;pointer-events:none;z-index:30;opacity:0}
+.flash.ok{animation:fok .45s}.flash.bad{animation:fbad .7s}
+@keyframes fok{0%{opacity:.45;background:#1d7a3e}100%{opacity:0;background:#1d7a3e}}
+@keyframes fbad{0%,40%{opacity:.55;background:#c8102e}100%{opacity:0;background:#c8102e}}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:16px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
-.card{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,26px)}
-.empty{color:var(--soft);text-align:center;padding:40px 16px;border:2px dashed var(--line);border-radius:16px}
-.empty b{display:block;font-size:22px;color:var(--ink);margin-bottom:6px}
-.pname{font-size:clamp(24px,3vw,34px);font-weight:900;line-height:1.15}
+.card{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,24px)}
+.empty{color:var(--soft);text-align:center;padding:36px 16px;border:2px dashed var(--line);border-radius:16px}
+.empty b{display:block;font-size:21px;color:var(--ink);margin-bottom:6px}
+.pname{font-size:clamp(23px,3vw,32px);font-weight:900;line-height:1.15}
 .meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--soft);font-size:15px;margin:6px 0 8px}
 .meta b{color:var(--ink)}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--redbg);color:var(--red)}
 .count{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
-.count strong{font-size:clamp(56px,8vw,88px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
-.count span{font-size:clamp(20px,2.4vw,28px);font-weight:700;color:var(--soft)}
+.count strong{font-size:clamp(56px,8vw,86px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.count span{font-size:clamp(19px,2.4vw,26px);font-weight:700;color:var(--soft)}
 .count.bump strong{animation:bump .35s}
 @keyframes bump{0%{color:var(--red);transform:scale(1.08)}100%{}}
 .state{font-weight:700;font-size:15px;margin-bottom:8px}
 .state.ok{color:var(--ok)}.state.bad{color:var(--red)}.state.mid{color:var(--soft)}
-.bar{height:14px;border-radius:99px;background:var(--panel);overflow:hidden;display:flex;margin:4px 0 6px}
+.bar{height:12px;border-radius:99px;background:var(--panel);overflow:hidden;display:flex;margin:4px 0 6px}
 .bar i{display:block;height:100%}.bar .g{background:var(--ink)}.bar .s{background:var(--warn)}.bar .d{background:var(--red)}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .nums div{background:var(--panel);border-radius:12px;padding:10px 12px}
 .nums span{display:block;font-size:13px;color:var(--soft)}
-.nums strong{font-size:clamp(22px,3vw,30px);font-weight:900;font-variant-numeric:tabular-nums}
+.nums strong{font-size:clamp(21px,3vw,28px);font-weight:900;font-variant-numeric:tabular-nums}
+.dnote{margin-top:10px;background:var(--redbg);color:var(--red);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700}
 .types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.types button{min-height:52px;font-size:17px}
+.types button{min-height:50px;font-size:17px}
 .types button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .types button[data-t=s][aria-pressed=true]{background:var(--warn);border-color:var(--warn)}
 .types button[data-t=d][aria-pressed=true]{background:var(--red);border-color:var(--red)}
 .modehint{font-size:14px;color:var(--soft);margin:8px 0 0}
-.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.quick button{font-size:15px}
 .sample{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px 14px;font-weight:700;margin-top:14px}
 .sample.done{background:var(--okbg);color:var(--ok)}
+.sample.call{outline:3px solid var(--warn);animation:pulse 1.2s 3}
+@keyframes pulse{50%{outline-color:transparent}}
 .sample button{min-height:40px;border-color:currentColor;background:transparent;color:inherit}
-details.manual{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-details.manual summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:32px}
-.qty{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.qty input{width:110px;min-height:50px;font-size:24px;font-weight:900;text-align:center;border:2px solid var(--ink);border-radius:12px}
+details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:40px;display:flex;align-items:center}
+.morebox{display:grid;gap:10px;margin-top:8px}
+.morebox .row2{display:flex;gap:8px;flex-wrap:wrap}
+.qty{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.qty input{width:100px;min-height:48px;font-size:22px;font-weight:900;text-align:center;border:2px solid var(--ink);border-radius:12px}
 .go{background:var(--red);border-color:var(--red);color:#fff}
-.box{background:var(--panel);border-radius:14px;padding:14px 16px;margin-top:16px}
-.box h3{font-size:17px;font-weight:900}
-.box ul{margin:8px 0 10px;padding:0;list-style:none;font-size:15px}
-.box li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
-.box .close{background:var(--ink);color:#fff;border-color:var(--ink);width:100%}
+.boxlist{background:var(--panel);border-radius:14px;padding:12px 16px;margin-top:14px}
+.boxlist h3{font-size:16px;font-weight:900}
+.boxlist ul{margin:6px 0 0;padding:0;list-style:none;font-size:15px}
+.boxlist li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
 .info{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px 12px;font-size:17px;margin:12px 0 0}
 .info dt{color:var(--soft)}.info dd{margin:0;font-weight:700}
 
 .side h2{font-size:20px;font-weight:900;margin-bottom:10px}
-.sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:12px}
-.sum button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:8px 10px;min-height:64px;font-weight:500;font-size:13px;color:var(--soft)}
-.sum button b{font-size:22px;color:var(--ink);font-weight:900}
+.prog{margin-bottom:12px}
+.prog p{margin:0 0 4px;font-weight:700}
+.prog .bar{height:14px}
+.sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.sum button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:6px 8px;min-height:60px;font-weight:500;font-size:13px;color:var(--soft)}
+.sum button b{font-size:21px;color:var(--ink);font-weight:900}
 .sum button[aria-pressed=true]{border:2px solid var(--ink)}
+.lt{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.lt input{flex:1 1 160px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+.lt select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--bg);font-size:15px}
 .list{border:1px solid var(--line);border-radius:12px;max-height:520px;overflow:auto}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 12px;font-weight:500;min-height:56px}
 .row .rn{font-weight:700}.row .rq{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
-.row .st{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px}
+.row .st{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;white-space:nowrap}
 .st.todo{background:var(--panel);color:var(--soft)}.st.mid{background:var(--warnbg);color:var(--warn)}.st.ok{background:var(--okbg);color:var(--ok)}.st.bad{background:var(--redbg);color:var(--red)}
-.logi{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.logi span{color:var(--soft)}
-.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.dot{color:var(--red);font-size:13px;font-weight:700;margin-left:6px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .tools button{font-size:14px;min-height:40px}
 
-.cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
-.cam #reader{flex:1;min-height:0}
-.cam #reader video{width:100%!important;height:100%!important;object-fit:cover}
-.camtop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;z-index:2}
-.camtop button{background:#fff;color:#16181b;border:0}
-.camtype{background:rgba(0,0,0,.6);color:#fff;padding:6px 12px;border-radius:99px;font-weight:700}
-.camfeed{position:absolute;left:12px;right:12px;bottom:16px;z-index:2;background:rgba(0,0,0,.72);color:#fff;border-radius:14px;padding:14px 16px;font-size:18px;font-weight:700;text-align:center}
-.camfeed.hit{background:rgba(29,122,62,.92)}.camfeed.bad{background:rgba(200,16,46,.92)}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:2px solid var(--ink);padding:10px clamp(12px,3vw,32px) calc(10px + env(safe-area-inset-bottom))}
+.brow{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brow .binfo{flex:1 1 160px;font-weight:700}
+.brow .binfo small{display:block;color:var(--soft);font-weight:500;font-size:13px}
+.brow button{min-height:52px;font-size:16px}
+.bdefect{color:var(--red);border-color:var(--red)}
+.bclose{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheetin{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.sheet{align-items:center}.sheetin{border-radius:18px}}
+.sheetin h2{font-size:22px;font-weight:900;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheetin h3{font-size:15px;color:var(--soft);margin:16px 0 8px;font-weight:700}
+.conv{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:500}
+.conv input{width:22px;height:22px;margin-top:2px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--redbg);color:var(--red);border-color:var(--red);font-weight:700}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:52px;font-size:22px}
+.stepper output{font-size:26px;font-weight:900;min-width:40px;text-align:center}
+.photos{display:flex;gap:8px;flex-wrap:wrap}
+.photos .ph{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;background:var(--panel)}
+.photos img{width:100%;height:100%;object-fit:cover}
+.photos .ph button{position:absolute;top:2px;right:2px;min-height:28px;width:28px;padding:0;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:14px}
+.addph{width:84px;height:84px;border:2px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:var(--soft);cursor:pointer;font-weight:700}
+.addph input{display:none}
+.sheetin textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+.err{color:var(--red);font-weight:700;font-size:14px;margin:10px 0 0}
+.sheetin .send{width:100%;min-height:56px;font-size:18px;margin-top:16px}
 
 .setup{max-width:520px;margin:48px auto;padding:0 16px}
 .setup h2{font-size:28px;font-weight:900;margin-bottom:8px}
@@ -150,6 +191,7 @@ details.manual summary{cursor:pointer;font-weight:700;color:var(--soft);min-heig
     <label class="who">點貨人 <input id="who" placeholder="輸入名字" autocomplete="off"></label>
   </div>
 </header>
+<div class="modebar" id="modebar" hidden></div>
 
 <main class="wrap" id="main-brand">
   <div class="modes" role="group" aria-label="功能">
@@ -157,22 +199,28 @@ details.manual summary{cursor:pointer;font-weight:700;color:var(--soft);min-heig
     <button id="mode-look" aria-pressed="false">掃碼查商品</button>
   </div>
   <form class="scanbar" id="scanform" autocomplete="off">
-    <input id="scan" placeholder="掃描條碼，或輸入條碼／品名後按 Enter" inputmode="search" aria-label="掃描或輸入條碼、品名">
+    <input id="scan" placeholder="掃描或輸入條碼、品名" inputmode="search" aria-label="掃描或輸入條碼、品名">
     <button type="button" class="cambtn" id="cambtn">開啟相機掃描</button>
   </form>
-  <p class="hint">拆箱後把箱內商品一個一個掃，<b>每掃一次加 1 件</b>。電腦接 USB 掃描器直接掃；手機按「開啟相機掃描」，對準條碼即可連續掃。</p>
+  <div class="cam" id="cam" hidden>
+    <div id="reader"></div>
+    <div class="camtop"><button id="camclose">關閉相機</button></div>
+    <div class="camfeed" id="camfeed" role="status">把條碼放進框裡</div>
+  </div>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
   <div class="picks" id="picks" hidden></div>
   <section class="grid">
     <div id="main"></div>
     <aside class="side">
       <h2>點貨總覽（掃到 vs 櫃單）</h2>
+      <div class="prog" id="prog"></div>
       <div class="sum" id="sum"></div>
+      <div class="lt">
+        <input id="q" placeholder="搜尋品名" aria-label="搜尋品名">
+        <select id="sort" aria-label="排序"><option value="o">原順序</option><option value="d">差異最大</option></select>
+      </div>
       <div class="list" id="list"></div>
-      <h2 style="margin-top:20px">我最近的紀錄</h2>
-      <div id="log"></div>
       <div class="tools">
-        <button id="undo">復原上一筆</button>
         <button id="soundbtn">掃描音效：開</button>
         <button id="resetcfg">重新設定連線</button>
       </div>
@@ -184,13 +232,34 @@ details.manual summary{cursor:pointer;font-weight:700;color:var(--soft);min-heig
   <div class="pnbox"><h2 id="emptytitle">商品資料整理中</h2>
   <p>版面已預留。商品清單整理好、加到後台「商品」分頁之後，重新整理這個網頁就能用同樣的方式掃碼點貨與查詢。</p></div>
 </main>
+
+<div class="bottom" id="bottom">
+  <div class="brow">
+    <div class="binfo" id="binfo"></div>
+    <button class="bdefect" id="bdefect">登記瑕疵</button>
+    <button class="bclose" id="bclose">這箱點完</button>
+  </div>
+</div>
 </div>
 
-<div class="cam" id="cam" hidden>
-  <div id="reader"></div>
-  <div class="camtop"><span class="camtype" id="camtype">記為 大貨</span><button id="camclose">關閉相機</button></div>
-  <div class="camfeed" id="camfeed" role="status">把條碼放進框裡</div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="dtitle">
+  <div class="sheetin">
+    <h2 id="dtitle">登記瑕疵 <button type="button" id="dclose" aria-label="關閉">✕</button></h2>
+    <p id="dname" style="margin:6px 0 0;font-size:18px;font-weight:700"></p>
+    <label class="conv" id="dconvwrap"><input type="checkbox" id="dconv" checked><span id="dconvtext"></span></label>
+    <h3>原因（可複選）</h3>
+    <div class="chips" id="dreasons"></div>
+    <h3>數量</h3>
+    <div class="stepper"><button type="button" id="dminus" aria-label="減少">−</button><output id="dqty">1</output><button type="button" id="dplus" aria-label="增加">＋</button></div>
+    <h3>照片（至少 1 張，最多 3 張）</h3>
+    <div class="photos" id="dphotos"></div>
+    <h3><label for="dnote">補充說明（選了「其他」必填）</label></h3>
+    <textarea id="dnote"></textarea>
+    <p class="err" id="derr" role="alert"></p>
+    <button type="button" class="go send" id="dsend">送出瑕疵紀錄</button>
+  </div>
 </div>
+<div class="flash" id="flash" aria-hidden="true"></div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -199,29 +268,36 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TN = {g:'大貨', s:'備品', d:'瑕疵'};
 const BRANDS = ['巨人', '布丁狗'];
-const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('stock.' + k)); localStorage.setItem('stock.' + k, JSON.stringify(v)); } catch(e) { return null; } };
+const REASONS = ['破損', '刮傷', '髒汙', '缺件', '印刷不良', '包裝破損', '其他'];
+const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('stock.' + k)); localStorage.setItem('stock.' + k, JSON.stringify(v)); return true; } catch(e) { return v === undefined ? null : false; } };
 
-// ---- local state (per device)
 let cfg = LS('cfg') || {};
-let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', cur:null, sound:true, dev:'', boxNo:1, box:{}, mine:[], hist:[]}, LS('ui') || {});
-if (!S.hist) S.hist = [];
+let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, hist:[]}, LS('ui') || {});
 if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
-let Q = LS('queue') || {ops:[], boxes:[], samples:[]};   // not yet confirmed by the server
+if (!S.hist) S.hist = [];
+let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[]}, LS('queue') || {});
 let P = [], byKey = {}, byB = {};
-let server = {totals:{}, samples:{}};
-const saveUI = () => LS('ui', S), saveQ = () => LS('queue', Q);
+let server = {totals:{}, samples:{}, defects:{}};
+const saveUI = () => LS('ui', S);
+function saveQ(){ if (!LS('queue', Q)) msg('這台裝置的暫存空間已滿，請盡快連上網路讓資料上傳。', 'err'); }
 const key = p => p.brand + '|' + p.i;
 const uid = () => S.dev + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length;
 
-// counts = server totals + my queued ops
 function cnt(p){
-  const k = key(p), t = server.totals[k] || [0,0,0], c = {g:t[0], s:t[1], d:t[2]};
+  const k = key(p), t = (server.totals || {})[k] || [0,0,0], c = {g:t[0], s:t[1], d:t[2]};
   Q.ops.forEach(o => { if (o.brand + '|' + o.i === k) c[o.t] = Math.max(0, c[o.t] + o.q); });
   return c;
 }
 const tot = p => { const c = cnt(p); return c.g + c.s + c.d; };
-function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand + '|' + s.i === k).pop(); return q ? q.v : !!server.samples[k]; }
+function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand + '|' + s.i === k).pop(); return q ? q.v : !!(server.samples || {})[k]; }
+function defInfo(p){
+  const k = key(p), o = Object.assign({n:0, q:0, r:[]}, (server.defects || {})[k] || {});
+  o.r = o.r.slice();
+  Q.defects.forEach(d => { if (d.brand + '|' + d.i === k) { o.n++; o.q += d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); } });
+  return o;
+}
 function status(p){
   const t = tot(p);
   if (!p.eq) return t ? ['bad','不在本批櫃單'] : ['na','本批未到貨'];
@@ -231,7 +307,7 @@ function status(p){
 }
 const brandP = () => P.filter(p => p.brand === S.brand);
 
-// ---- server
+// ---------------- server
 async function api(body){
   const r = await fetch(cfg.api, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({pin:cfg.pin}, body))});
   const j = await r.json();
@@ -241,17 +317,21 @@ async function api(body){
 let busy = false, lastPoll = 0, failing = false;
 async function tick(){
   if (busy || !cfg.api) return;
-  const pending = Q.ops.length + Q.boxes.length + Q.samples.length;
-  if (!pending && Date.now() - lastPoll < 15000) return;
+  const small = Q.ops.length + Q.boxes.length + Q.samples.length;
+  if (!pending() && Date.now() - lastPoll < 15000) return;
   busy = true;
   try {
     let j;
-    if (pending) {
-      const send = {ops:Q.ops.slice(0, 500), boxes:Q.boxes.slice(0, 50), samples:Q.samples.slice(0, 50)};
-      j = await api(Object.assign({action:'sync'}, send));
+    if (small) {
+      j = await api({action:'sync', ops:Q.ops.slice(0, 500), boxes:Q.boxes.slice(0, 50), samples:Q.samples.slice(0, 50)});
       const ack = new Set(j.acked);
       Q.ops = Q.ops.filter(o => !ack.has(o.id)); Q.boxes = Q.boxes.filter(b => !ack.has(b.id)); Q.samples = Q.samples.filter(s => !ack.has(s.id));
       saveQ();
+    } else if (Q.defects.length) {
+      const d = Q.defects[0];
+      j = await api({action:'defect', defect:d});
+      Q.defects = Q.defects.filter(x => x.id !== d.id); saveQ();
+      if (!j.state) j = await api({action:'state'});
     } else j = await api({action:'state'});
     server = j.state; lastPoll = Date.now(); failing = false;
     LS('server', server);
@@ -263,72 +343,77 @@ async function tick(){
 }
 setInterval(tick, 1500);
 addEventListener('online', tick);
+addEventListener('beforeunload', e => { if (pending()) { e.preventDefault(); e.returnValue = ''; } });
 function syncBadge(){
-  const n = Q.ops.length + Q.boxes.length + Q.samples.length, b = $('sync');
+  const n = pending(), b = $('sync');
   if (failing === 'PIN') { b.className = 'sync err'; b.textContent = '密碼錯誤，請重新設定'; return; }
   if (failing) { b.className = 'sync err'; b.textContent = n ? `離線中・${n} 筆暫存在本機` : '離線中'; return; }
   if (n) { b.className = 'sync wait'; b.textContent = `上傳中 ${n} 筆`; return; }
   b.className = 'sync ok'; b.textContent = '已同步 ' + (server.at || '');
 }
 
-// ---- actions
+// ---------------- feedback
 let ac;
 function beep(ok){
-  if (!S.sound) return;
-  try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.value = ok ? 1320 : 220; o.type = ok ? 'sine' : 'square';
-    g.gain.setValueAtTime(.15, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + (ok ? .08 : .35));
-    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? .09 : .36));
-  } catch(e) {}
+  if (S.sound) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = ok ? 1320 : 220; o.type = ok ? 'sine' : 'square';
+      g.gain.setValueAtTime(.15, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + (ok ? .08 : .35));
+      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? .09 : .36));
+    } catch(e) {}
+  }
   if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
+  const f = $('flash'); f.className = 'flash'; void f.offsetWidth; f.className = 'flash ' + (ok ? 'ok' : 'bad');
 }
-function msg(text, kind){ const m = $('msg'); m.textContent = text; m.className = 'msg show ' + kind; camFeed(text, kind); }
-function flash(){ const f = $('scanform'); f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); }
+function msg(text, kind){ const m = $('msg'); m.textContent = text; m.className = 'msg show ' + kind; if (!$('cam').hidden) $('camfeed').textContent = text; }
 
+// ---------------- counting
 function add(p, n, type, noHist){
   type = type || S.type;
   const c = cnt(p); if (n < 0 && c[type] + n < 0) return false;
-  const op = {id:uid(), brand:p.brand, i:p.i, t:type, q:n, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp()};
-  Q.ops.push(op); saveQ();
+  Q.ops.push({id:uid(), brand:p.brand, i:p.i, t:type, q:n, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp()});
+  saveQ();
   const k = key(p); S.box[k] = Math.max(0, (S.box[k] || 0) + n); if (!S.box[k]) delete S.box[k];
-  const last = S.mine[S.mine.length - 1];
-  if (last && last.k === k && last.t === type && (last.q > 0) === (n > 0) && last.box === S.boxNo) { last.q += n; last.ids.push(op.id); }
-  else S.mine.push({k, n:p.n, t:type, q:n, at:op.at.slice(11, 16), box:S.boxNo, ids:[op.id]});
-  if (S.mine.length > 300) S.mine.shift();
   if (!noHist) { S.hist.push({k, t:type, q:n}); if (S.hist.length > 300) S.hist.shift(); }
   S.cur = k; S.lastAdd = {k, t:type}; saveUI();
   return true;
 }
 
-function find(q){
+let lastKey = '', lastKeyAt = 0;
+function find(q, fromKeyboard){
   q = q.trim(); if (!q) return;
   $('picks').hidden = true;
   if (/^\d{8,14}$/.test(q)) {
+    if (fromKeyboard && q === lastKey && Date.now() - lastKeyAt < 300) return;   // scanner read the same code twice
+    if (fromKeyboard) { lastKey = q; lastKeyAt = Date.now(); }
     const p = byB[S.brand + '|' + q] || Object.values(byB).find(x => x.b === q);
-    if (!p) { flash(); beep(false); msg('查無此條碼：' + q + '。這不是' + S.brand + '的商品，請放旁邊另外處理。', 'err'); return; }
+    if (!p) { beep(false); msg('查無此條碼：' + q + '。這不是' + S.brand + '的商品，請放旁邊另外處理。', 'err'); return; }
     if (p.brand !== S.brand) { beep(false); msg(p.n + ' 是「' + p.brand + '」的商品，請先切換品牌。', 'err'); return; }
     if (S.mode === 'recv') {
       if (!S.who) { beep(false); msg('請先在上方輸入點貨人名字，再開始掃。', 'err'); stopCam(); $('who').focus(); return; }
-      add(p, 1); render(true);
-      const s = status(p);
+      const before = status(p)[0];
+      add(p, 1); const s = status(p);
+      const callSample = s[0] === 'ok' && before !== 'ok' && !sampled(p);
+      render(true, callSample);
       if (!p.eq) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
-      else { beep(true); msg(`${p.n} ${TN[S.type]} +1　累計 ${tot(p)} / ${p.eq}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
+      else if (callSample) { beep(true); msg(`${p.n} 數量相符！請從大貨撿 6 件大貨樣，撿好按「已撿 6 件」。`, 'ok'); }
+      else { beep(s[0] !== 'bad'); msg(`${p.n} ${TN[S.type]} +1　累計 ${tot(p)} / ${p.eq}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
       return;
     }
     beep(true); return pick(p);
   }
   const hits = brandP().filter(p => p.n.includes(q) || p.c.includes(q) || p.box.includes(q));
   if (hits.length === 1) return pick(hits[0]);
-  if (!hits.length) { flash(); msg('找不到「' + q + '」', 'err'); return; }
+  if (!hits.length) { msg('找不到「' + q + '」', 'err'); return; }
   msg('找到 ' + hits.length + ' 項，請選擇：', 'info');
   $('picks').innerHTML = hits.slice(0, 12).map(p => `<button type="button" data-k="${esc(key(p))}"><span>${esc(p.n)}</span><span>${esc(status(p)[1])}</span></button>`).join('');
   $('picks').hidden = false;
 }
 function pick(p){
   S.cur = key(p); saveUI(); $('picks').hidden = true;
-  msg(S.mode === 'recv' ? '已選：' + p.n + '（條碼掃不到時，可用下方「手動輸入數量」）' : '已選：' + p.n, 'ok');
+  msg(S.mode === 'recv' ? '已選：' + p.n + '（條碼掃不到時，可用「更多」裡的手動輸入數量）' : '已選：' + p.n, 'ok');
   render();
 }
 
@@ -344,20 +429,19 @@ function boxCheck(items){
                     : ['符合', '混裝箱各品項數量符合櫃單'];
 }
 
-// ---- views
-function boxView(){
-  const ks = Object.keys(S.box), n = ks.reduce((a, k) => a + S.box[k], 0);
-  return `<div class="box"><h3>這一箱（第 ${S.boxNo} 箱）・已掃 ${n} 件</h3>
-    ${ks.length ? `<ul>${ks.map(k => `<li><span>${esc(byKey[k]?.n || k)}</span><b>${S.box[k]}</b></li>`).join('')}</ul>` : '<p class="hint" style="margin:6px 0 10px">這箱還沒掃。拆開下一箱前，先按「這箱點完」。</p>'}
-    <button type="button" class="close" id="closebox" ${n ? '' : 'disabled'}>這箱點完，開下一箱</button></div>`;
-}
+// ---------------- views
 function typeBtns(){
   return `<div class="types" role="group" aria-label="掃描時記為">${['g','s','d'].map(t => `<button type="button" data-t="${t}" aria-pressed="${S.type===t}">${TN[t]}</button>`).join('')}</div>
-    <p class="modehint">現在每掃一次記為 <b>${TN[S.type]}</b>。拆到備品箱時先切「備品」，掃完再切回「大貨」。</p>`;
+    <p class="modehint">現在每掃一次記為 <b>${TN[S.type]}</b>。拆到備品箱時先切「備品」，按「這箱點完」後會自動切回大貨。</p>`;
 }
-function viewRecv(p, bump){
-  if (!p) return `<div class="card">${typeBtns()}<div class="empty" style="margin-top:12px"><b>拆箱後開始掃</b>掃到第一件商品，這裡就會出現累計數量</div>${boxView()}</div>`;
-  const c = cnt(p), t = tot(p), st = status(p), max = Math.max(p.eq, t, 1), lt = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type;
+function boxList(){
+  const ks = Object.keys(S.box);
+  if (!ks.length) return '';
+  return `<div class="boxlist"><h3>這一箱（第 ${S.boxNo} 箱）內容</h3><ul>${ks.map(k => `<li><span>${esc(byKey[k]?.n || k)}</span><b>${S.box[k]}</b></li>`).join('')}</ul></div>`;
+}
+function viewRecv(p, bump, callSample){
+  if (!p) return `<div class="card">${typeBtns()}<div class="empty" style="margin-top:12px"><b>拆箱後開始掃</b>掃到第一件商品，這裡就會出現累計數量</div>${boxList()}</div>`;
+  const c = cnt(p), t = tot(p), st = status(p), max = Math.max(p.eq, t, 1), lt = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type, di = defInfo(p);
   return `<div class="card">
     <div class="pname">${esc(p.n)}</div>
     <div class="meta"><span>條碼 <b>${esc(p.b || '無條碼')}</b></span><span>外箱 <b>${esc(p.box || '—')}</b></span>${p.l ? `<span class="tag">${esc(p.l)}</span>` : ''}</div>
@@ -365,49 +449,159 @@ function viewRecv(p, bump){
     <div class="state ${st[0] === 'ok' ? 'ok' : st[0] === 'bad' ? 'bad' : 'mid'}">${esc(st[1])}${p.eb ? `・櫃單 ${p.eb} 箱` : ''}</div>
     <div class="bar" aria-hidden="true"><i class="g" style="width:${c.g/max*100}%"></i><i class="s" style="width:${c.s/max*100}%"></i><i class="d" style="width:${c.d/max*100}%"></i></div>
     <div class="nums"><div><span>大貨</span><strong>${c.g}</strong></div><div><span>備品</span><strong>${c.s}</strong></div><div><span>瑕疵</span><strong>${c.d}</strong></div></div>
-    <div style="margin-top:16px">${typeBtns()}</div>
-    <div class="quick"><button type="button" id="minus1">掃多了，${TN[lt]} −1</button><button type="button" id="todefect">上一件改成瑕疵</button></div>
-    ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''}">${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}<button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
-    <details class="manual"><summary>手動輸入數量（條碼掃不到、沒有條碼時）</summary>
-      <form class="qty" id="entry"><input id="qty" type="number" inputmode="numeric" min="1" value="1" aria-label="件數"><span>件，記為 ${TN[S.type]}</span><button type="submit" class="go">加上去</button></form>
+    ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}</div>` : ''}
+    <div style="margin-top:14px">${typeBtns()}</div>
+    ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''} ${callSample ? 'call' : ''}">${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}<button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
+    <details class="more"><summary>更多：修正數量、復原、手動輸入</summary>
+      <div class="morebox">
+        <div class="row2"><button type="button" id="minus1">掃多了，${TN[lt]} −1</button><button type="button" id="undo">復原上一個動作</button></div>
+        <form class="qty" id="entry"><label for="qty" style="font-weight:700">手動加</label><input id="qty" type="number" inputmode="numeric" min="1" value="1"><span>件 ${TN[S.type]}</span><button type="submit" class="go">加上去</button></form>
+        <p class="hint" style="margin:0">手動加用在條碼破損、沒有條碼的商品。</p>
+      </div>
     </details>
-    ${boxView()}</div>`;
+    ${boxList()}</div>`;
 }
 function viewLook(p){
   if (!p) return `<div class="empty"><b>掃描商品即可查詢</b>顯示品名、售價、限購與點貨狀況。查詢模式不會增加點貨數量。</div>`;
-  const c = cnt(p), st = status(p);
+  const c = cnt(p), st = status(p), di = defInfo(p);
   return `<div class="card"><div class="pname">${esc(p.n)}</div>
     <div class="meta">${p.l ? `<span class="tag">${esc(p.l)}</span>` : '<span>不限購</span>'}</div>
     <dl class="info"><dt>售價</dt><dd>${esc(p.p)}</dd><dt>國際條碼</dt><dd>${esc(p.b || '無條碼')}</dd><dt>產品編號</dt><dd>${esc(p.c)}</dd>
     <dt>外箱標示</dt><dd>${esc(p.box || '本批未到貨')}</dd><dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
-    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}・瑕疵 ${c.d}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? '已撿 6 件' : (p.eq ? '尚未撿' : '—')}</dd></dl></div>`;
+    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}・瑕疵 ${c.d}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? '已撿 6 件' : (p.eq ? '尚未撿' : '—')}</dd>
+    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件）：' + esc(di.r.join('、')) : '無'}</dd></dl></div>`;
 }
-function render(bump){
+function render(bump, callSample){
   $('brands').innerHTML = BRANDS.map(b => `<button type="button" data-b="${b}" aria-pressed="${S.brand===b}">${b === '巨人' ? '進擊的巨人' : b}</button>`).join('');
   const has = brandP().length > 0;
-  $('main-brand').hidden = !has; $('main-empty').hidden = has;
+  $('main-brand').hidden = !has; $('main-empty').hidden = has; $('bottom').hidden = !has || S.mode !== 'recv';
   $('emptytitle').textContent = (S.brand === '巨人' ? '進擊的巨人' : S.brand) + ' 商品資料整理中';
   $('who').value = S.who || '';
   $('soundbtn').textContent = S.sound ? '掃描音效：開' : '掃描音效：關';
-  $('camtype').textContent = '記為 ' + TN[S.type] + (S.mode === 'look' ? '（查詢模式）' : '');
+  const mb = $('modebar');
+  mb.hidden = !has || S.mode !== 'recv' || S.type === 'g';
+  mb.className = 'modebar ' + S.type; mb.textContent = `模式：${TN[S.type]}（每掃一件記為${TN[S.type]}）`;
   syncBadge();
   if (!has) return;
   document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.id === 'mode-' + S.mode));
   const p = byKey[S.cur]?.brand === S.brand ? byKey[S.cur] : null;
-  $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump) : viewLook(p);
+  $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample) : viewLook(p);
+  const n = Object.values(S.box).reduce((a, q) => a + q, 0);
+  $('binfo').innerHTML = `第 ${S.boxNo} 箱・已掃 ${n} 件<small>${esc(S.who || '請先填點貨人')}</small>`;
+
   const all = brandP(), arrived = all.filter(p => p.eq), extra = all.filter(p => !p.eq && tot(p));
+  const done = arrived.reduce((a, p) => a + Math.min(tot(p), p.eq), 0), need = arrived.reduce((a, p) => a + p.eq, 0);
+  $('prog').innerHTML = `<p>整批進度：${done.toLocaleString()} / ${need.toLocaleString()} 件（${need ? Math.floor(done / need * 100) : 0}%）</p><div class="bar"><i class="g" style="width:${need ? done / need * 100 : 0}%"></i></div>`;
   const g = {all:['本批全部', arrived.length], todo:['未點',0], mid:['點貨中',0], ok:['相符',0], bad:['有差異', extra.length]};
   arrived.forEach(p => g[status(p)[0]][1]++);
   $('sum').innerHTML = ['all','todo','mid','ok','bad'].map(k => `<button type="button" data-f="${k}" aria-pressed="${S.filter===k}"><b>${g[k][1]}</b>${g[k][0]}</button>`).join('');
-  const rows = arrived.concat(extra).filter(p => S.filter === 'all' || status(p)[0] === S.filter);
-  $('list').innerHTML = (rows.map(p => { const s = status(p); return `<button type="button" class="row" data-k="${esc(key(p))}"><span class="rn">${esc(p.n)}</span><span class="rq">${tot(p)} / ${p.eq || '—'}${p.eb ? '・' + p.eb + ' 箱' : ''}</span><span class="st ${s[0]}">${esc(s[1])}</span></button>`; }).join('') || '<p class="hint" style="padding:12px">沒有符合的品項</p>')
-    + (S.filter === 'all' && all.length > arrived.length ? `<p class="hint" style="padding:10px 12px;margin:0">另有 ${all.length - arrived.length} 項本批未到貨，仍可用品名搜尋查詢。</p>` : '');
-  $('log').innerHTML = S.mine.slice(-6).reverse().map(l => `<div class="logi"><div>${esc(l.n)}　<b>${TN[l.t]} ${l.q > 0 ? '+' : ''}${l.q}</b></div><span>第 ${l.box} 箱・${esc(l.at)}</span></div>`).join('') || '<p class="hint">還沒有紀錄</p>';
+  const q = $('q').value.trim();
+  let rows = arrived.concat(extra).filter(p => (S.filter === 'all' || status(p)[0] === S.filter) && (!q || p.n.includes(q)));
+  if (S.sort === 'd') rows = rows.slice().sort((a, b) => Math.abs(tot(b) - b.eq) * (tot(b) ? 1 : 0) - Math.abs(tot(a) - a.eq) * (tot(a) ? 1 : 0));
+  $('list').innerHTML = (rows.map(p => { const s = status(p), di = defInfo(p); return `<button type="button" class="row" data-k="${esc(key(p))}"><span class="rn">${esc(p.n)}${di.n ? `<span class="dot">● 瑕疵 ${di.q}</span>` : ''}</span><span class="rq">${tot(p)} / ${p.eq || '—'}${p.eb ? '・' + p.eb + ' 箱' : ''}</span><span class="st ${s[0]}">${esc(s[1])}</span></button>`; }).join('') || '<p class="hint" style="padding:12px">沒有符合的品項</p>')
+    + (S.filter === 'all' && !q && all.length > arrived.length ? `<p class="hint" style="padding:10px 12px;margin:0">另有 ${all.length - arrived.length} 項本批未到貨，仍可用上方掃碼框搜尋品名。</p>` : '');
+  $('sort').value = S.sort;
 }
 
-// ---- events
-$('scanform').addEventListener('submit', e => { e.preventDefault(); const v = $('scan').value; $('scan').value = ''; find(v); });
+// ---------------- defect sheet
+let D = null;
+function openDefect(){
+  const p = byKey[S.cur];
+  if (!p || p.brand !== S.brand) { beep(false); msg('請先掃要登記瑕疵的商品，再按「登記瑕疵」。', 'err'); return; }
+  if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
+  const from = S.lastAdd?.k === key(p) && S.lastAdd.t !== 'd' ? S.lastAdd.t : 'g';
+  const canConv = cnt(p)[from] > 0;
+  D = {p, from, reasons:[], qty:1, photos:[]};
+  $('dname').textContent = p.n;
+  $('dconvwrap').hidden = !canConv; $('dconv').checked = canConv;
+  $('dconvtext').textContent = `這件剛剛已掃成${TN[from]}，改記為瑕疵（不勾選則直接加一件瑕疵）`;
+  $('dnote').value = ''; $('derr').textContent = '';
+  drawDefect();
+  $('sheet').hidden = false;
+  try { scanner && scanner.pause(true); } catch(e) {}
+  setTimeout(() => $('dreasons').querySelector('button')?.focus(), 30);
+}
+function closeDefect(){
+  $('sheet').hidden = true; D = null;
+  try { scanner && scanner.resume(); } catch(e) {}
+  $('scan').focus();
+}
+function drawDefect(){
+  $('derr').textContent = '';
+  $('dreasons').innerHTML = REASONS.map(r => `<button type="button" data-r="${r}" aria-pressed="${D.reasons.includes(r)}">${r}</button>`).join('');
+  $('dqty').textContent = D.qty;
+  $('dphotos').innerHTML = D.photos.map((src, k) => `<div class="ph"><img src="${src}" alt="瑕疵照片 ${k + 1}"><button type="button" data-rm="${k}" aria-label="刪除照片 ${k + 1}">✕</button></div>`).join('')
+    + (D.photos.length < 3 ? `<label class="addph" tabindex="0" role="button" id="addphl">＋<span>拍照</span><input type="file" id="dfile" accept="image/*" capture="environment"></label>` : '');
+}
+function shrink(file){
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(); };
+    img.src = url;
+  });
+}
+$('sheet').addEventListener('click', e => {
+  if (e.target.id === 'sheet' || e.target.id === 'dclose') { closeDefect(); return; }
+  const r = e.target.closest('[data-r]'); if (r) { const v = r.dataset.r; D.reasons = D.reasons.includes(v) ? D.reasons.filter(x => x !== v) : D.reasons.concat(v); drawDefect(); return; }
+  const rm = e.target.closest('[data-rm]'); if (rm) { D.photos.splice(+rm.dataset.rm, 1); drawDefect(); return; }
+  if (e.target.id === 'dminus') { D.qty = Math.max(1, D.qty - 1); drawDefect(); }
+  if (e.target.id === 'dplus') { D.qty = Math.min(99, D.qty + 1); drawDefect(); }
+});
+$('sheet').addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDefect();
+  if (e.target.id === 'addphl' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('dfile').click(); }
+});
+$('sheet').addEventListener('change', async e => {
+  if (e.target.id !== 'dfile') return;
+  const f = e.target.files[0]; if (!f) return;
+  try { D.photos.push(await shrink(f)); drawDefect(); } catch(err) { $('derr').textContent = '照片讀取失敗，請再拍一次。'; }
+});
+$('dsend').addEventListener('click', () => {
+  const note = $('dnote').value.trim(), p = D.p;
+  if (!D.reasons.length) { $('derr').textContent = '請至少選一個原因。'; return; }
+  if (D.reasons.includes('其他') && !note) { $('derr').textContent = '選了「其他」，請在補充說明寫原因。'; return; }
+  if (!D.photos.length) { $('derr').textContent = '請至少拍 1 張照片。'; return; }
+  const conv = !$('dconvwrap').hidden && $('dconv').checked;
+  let q = D.qty;
+  if (conv) {
+    q = Math.min(D.qty, cnt(p)[D.from]);
+    add(p, -q, D.from, true); add(p, q, 'd', true);
+    S.hist.push({k:key(p), t:'d', q, from:D.from});
+    if (q < D.qty) add(p, D.qty - q, 'd', true), S.hist.push({k:key(p), t:'d', q:D.qty - q});
+  } else { add(p, D.qty, 'd', true); S.hist.push({k:key(p), t:'d', q:D.qty}); }
+  saveUI();
+  Q.defects.push({id:uid(), brand:p.brand, i:p.i, qty:D.qty, reasons:D.reasons, note, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp(), photos:D.photos});
+  saveQ();
+  const n = D.qty; closeDefect(); render(true);
+  beep(true); msg(`已登記瑕疵：${p.n} ${n} 件，照片會自動上傳。`, 'ok');
+});
+
+// ---------------- events
+$('scanform').addEventListener('submit', e => { e.preventDefault(); const v = $('scan').value; $('scan').value = ''; find(v, true); });
+$('q').addEventListener('input', () => render());
+$('sort').addEventListener('change', e => { S.sort = e.target.value; saveUI(); render(); });
+$('bdefect').addEventListener('click', openDefect);
+$('bclose').addEventListener('click', () => {
+  const n = Object.values(S.box).reduce((a, q) => a + q, 0);
+  if (!n) { msg('這箱還沒有掃到任何商品。', 'info'); return; }
+  const chk = boxCheck(S.box);
+  Q.boxes.push({id:uid(), brand:S.brand, who:S.who, dev:S.dev, no:S.dev + '-' + S.boxNo, total:n, at:stamp(),
+    content:Object.keys(S.box).map(k => byKey[k].n + ' ' + S.box[k]).join('、'), result:chk[0] + '：' + chk[1]});
+  saveQ();
+  const was = S.type;
+  S.boxNo++; S.box = {}; S.type = 'g'; saveUI(); render();
+  msg(`第 ${S.boxNo - 1} 箱點完，共 ${n} 件。${chk[1]}${chk[0] === '不符' ? '。請再點一次這箱，仍不符請在箱上註記並回報。' : ''}${was !== 'g' ? ' 已自動切回大貨模式。' : ''}`, chk[0] === '不符' ? 'err' : 'ok');
+  beep(chk[0] !== '不符');
+  $('scan').focus();
+});
 document.addEventListener('click', e => {
+  if (!$('sheet').hidden) return;
   const k = e.target.closest('[data-k]'); if (k && byKey[k.dataset.k]) { pick(byKey[k.dataset.k]); return; }
   const b = e.target.closest('[data-b]'); if (b) { S.brand = b.dataset.b; S.cur = null; saveUI(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
@@ -415,87 +609,72 @@ document.addEventListener('click', e => {
   const p = byKey[S.cur];
   if (e.target.id === 'samplebtn' && p) { Q.samples.push({id:uid(), brand:p.brand, i:p.i, v:!sampled(p), who:S.who}); saveQ(); render(); }
   if (e.target.id === 'minus1' && p) { const ty = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type; if (add(p, -1, ty)) { render(); msg(p.n + ' ' + TN[ty] + ' −1', 'info'); } $('scan').focus(); }
-  if (e.target.id === 'todefect' && p) { const ty = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type; if (ty !== 'd' && add(p, -1, ty, true)) { add(p, 1, 'd', true); S.hist.push({k:key(p), t:'d', q:1, from:ty}); saveUI(); render(); msg('已把 1 件' + TN[ty] + '改成瑕疵：' + p.n, 'info'); } $('scan').focus(); }
-  if (e.target.id === 'closebox') {
-    const n = Object.values(S.box).reduce((a, q) => a + q, 0), chk = boxCheck(S.box);
-    Q.boxes.push({id:uid(), brand:S.brand, who:S.who, dev:S.dev, no:S.dev + '-' + S.boxNo, total:n, at:stamp(),
-      content:Object.keys(S.box).map(k => byKey[k].n + ' ' + S.box[k]).join('、'), result:chk[0] + '：' + chk[1]});
-    saveQ();
-    msg(`第 ${S.boxNo} 箱點完，共 ${n} 件。${chk[1]}${chk[0] === '不符' ? '。請再點一次這箱，仍不符請在箱上註記並回報。' : ''}`, chk[0] === '不符' ? 'err' : 'ok');
-    if (chk[0] === '不符') beep(false);
-    S.boxNo++; S.box = {}; saveUI(); render(); $('scan').focus();
-  }
+  if (e.target.id === 'undo') undo();
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'entry') return; e.preventDefault();
   const p = byKey[S.cur]; if (!p) return;
   const raw = $('qty').value.trim();
-  if (/^\d{8,14}$/.test(raw)) { $('qty').value = 1; find(raw); return; }
+  if (/^\d{8,14}$/.test(raw)) { $('qty').value = 1; find(raw, true); return; }
   const q = parseInt(raw, 10);
   if (!q || q < 1 || q > 5000) { msg('請輸入 1 到 5000 的數量', 'err'); return; }
   if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
   add(p, q); render(true); msg(`${p.n} ${TN[S.type]} +${q}　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info'); $('scan').focus();
 });
-document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.id.slice(5); saveUI(); render(); $('scan').focus(); }));
-$('who').addEventListener('change', e => { S.who = e.target.value.trim(); saveUI(); render(); $('scan').focus(); });
-$('soundbtn').addEventListener('click', () => { S.sound = !S.sound; saveUI(); render(); });
-$('undo').addEventListener('click', () => {
-  const h = S.hist.pop(); if (!h) { msg('沒有可以復原的紀錄', 'info'); return; }
+function undo(){
+  const h = S.hist.pop(); if (!h) { msg('沒有可以復原的動作', 'info'); return; }
   const p = byKey[h.k]; if (!p) return;
   let ok;
-  if (h.from) { ok = add(p, -1, 'd', true); if (ok) add(p, 1, h.from, true); }
+  if (h.from) { ok = add(p, -h.q, 'd', true); if (ok) add(p, h.q, h.from, true); }
   else ok = add(p, -h.q, h.t, true);
   if (!ok) { S.hist.push(h); msg('無法復原：數量已經是 0', 'err'); return; }
   saveUI(); render();
-  msg('已復原：' + p.n + (h.from ? ' 改回' + TN[h.from] : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件'), 'info');
-});
+  msg('已復原：' + p.n + (h.from ? ` ${h.q} 件瑕疵改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + (h.t === 'd' ? '（瑕疵照片紀錄仍保留在後台，需要的話請公司刪除）' : ''), 'info');
+}
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.id.slice(5); saveUI(); render(); $('scan').focus(); }));
+$('who').addEventListener('change', e => { S.who = e.target.value.trim(); saveUI(); render(); $('scan').focus(); });
+$('soundbtn').addEventListener('click', () => { S.sound = !S.sound; saveUI(); render(); });
 let armed = false;
 $('resetcfg').addEventListener('click', e => {
+  if (pending()) { msg(`還有 ${pending()} 筆資料沒上傳，請等右上角顯示「已同步」再重新設定。`, 'err'); return; }
   if (!armed) { armed = true; e.target.textContent = '再按一次確認'; setTimeout(() => { armed = false; e.target.textContent = '重新設定連線'; }, 3000); return; }
   cfg = {}; LS('cfg', cfg); location.reload();
 });
-// USB scanner: typing anywhere outside a field goes to the scan box
 document.addEventListener('keydown', e => {
   const a = document.activeElement;
-  if (!$('cam').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!$('sheet').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   if (e.key.length === 1) $('scan').focus();
 });
 
-// ---- live camera
-let scanner = null, lastCode = '', lastSeen = 0, feedTimer;
-function camFeed(text, kind){
-  if ($('cam').hidden) return;
-  const f = $('camfeed'); f.textContent = text; f.className = 'camfeed ' + (kind === 'err' ? 'bad' : 'hit');
-  clearTimeout(feedTimer); feedTimer = setTimeout(() => { f.className = 'camfeed'; }, 900);
-}
+// ---------------- live camera (top part of the screen)
+let scanner = null, lastCode = '', lastSeen = 0;
 async function startCam(){
   if (!window.Html5Qrcode) { msg('相機元件載入失敗，請確認網路後重新整理。', 'err'); return; }
   if (S.mode === 'recv' && !S.who) { msg('請先在上方輸入點貨人名字，再開始掃。', 'err'); $('who').focus(); return; }
-  $('cam').hidden = false; $('camfeed').textContent = '把條碼放進框裡'; $('camfeed').className = 'camfeed';
+  $('cam').hidden = false; $('cambtn').hidden = true; $('camfeed').textContent = '把條碼放進框裡';
   const F = Html5QrcodeSupportedFormats;
   scanner = new Html5Qrcode('reader', {formatsToSupport:[F.EAN_13, F.EAN_8, F.UPC_A, F.CODE_128], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
   try {
-    await scanner.start({facingMode:'environment'}, {fps:12, qrbox:(w, h) => ({width:Math.floor(w * .8), height:Math.floor(h * .22)})}, code => {
+    await scanner.start({facingMode:'environment'}, {fps:12, qrbox:(w, h) => ({width:Math.floor(w * .8), height:Math.max(60, Math.floor(h * .35))})}, code => {
       const now = Date.now();
-      // same barcode counts again only after it has left the frame for 0.8 s (next item)
-      if (code === lastCode && now - lastSeen < 800) { lastSeen = now; return; }
+      if (code === lastCode && now - lastSeen < 800) { lastSeen = now; return; }   // same item still in view
       lastCode = code; lastSeen = now;
-      find(code);
+      find(code, false);
     }, () => {});
   } catch(e) {
-    $('cam').hidden = true; scanner = null;
-    msg('無法開啟相機：請允許此網頁使用相機（瀏覽器網址列旁的權限設定），或改用 USB 掃描器。', 'err');
+    $('cam').hidden = true; $('cambtn').hidden = false; scanner = null;
+    msg('無法開啟相機：請允許此網頁使用相機（網址列旁的權限設定），或改用 USB 掃描器。', 'err');
   }
 }
 async function stopCam(){
   if (scanner) { try { await scanner.stop(); scanner.clear(); } catch(e) {} scanner = null; }
-  $('cam').hidden = true; lastCode = '';
+  $('cam').hidden = true; $('cambtn').hidden = false; lastCode = '';
 }
 $('cambtn').addEventListener('click', startCam);
 $('camclose').addEventListener('click', stopCam);
 
-// ---- start
+// ---------------- start
 async function boot(){
   if (!cfg.api || !cfg.pin) { $('setup').hidden = false; $('app').hidden = true; const q = new URLSearchParams(location.search).get('api'); if (q) $('api').value = q; return; }
   $('setup').hidden = true; $('app').hidden = false;
@@ -509,7 +688,7 @@ async function boot(){
 function load(prods, st){
   P = prods || []; byKey = {}; byB = {};
   P.forEach(p => { byKey[key(p)] = p; if (p.b) byB[p.brand + '|' + p.b] = p; });
-  if (st) server = st;
+  if (st) server = Object.assign({totals:{}, samples:{}, defects:{}}, st);
 }
 $('setupform').addEventListener('submit', async e => {
   e.preventDefault();
