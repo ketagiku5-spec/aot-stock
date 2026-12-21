@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>督導點收簽核｜快閃店倉儲小幫手</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--panel:#f4f4f2;--ink:#16181b;--soft:#5a5f66;--line:#dcdcd8;--red:#c8102e;--redbg:#fde8eb;--ok:#1d7a3e;--okbg:#e4f4ea;--warn:#a35d00;--warnbg:#fff1dc}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:16px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--bg);border-radius:10px;min-height:44px;padding:0 16px;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.go{background:var(--ink);color:#fff}
+.wrap{max-width:1000px;margin:0 auto;padding:16px clamp(14px,3vw,28px) 48px}
+header{background:var(--ink);color:#fff}
+header .wrap{padding-top:12px;padding-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:900;flex:1}
+header a{color:#fff;font-size:14px}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input,select,textarea{width:100%;min-height:48px;border:2px solid var(--ink);border-radius:10px;padding:0 12px;background:var(--bg)}
+textarea{min-height:90px;padding:10px 12px;resize:vertical}
+.login{max-width:460px;margin:32px auto}
+.login h2{font-size:24px;margin:0 0 6px}
+.hint{color:var(--soft);font-size:14px}
+.msg{display:none;border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:700}
+.msg.show{display:block}.msg.err{background:var(--redbg);color:var(--red)}.msg.ok{background:var(--okbg);color:var(--ok)}.msg.info{background:var(--warnbg);color:var(--warn)}
+.ctl{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+.ctl label{margin-top:0}
+@media(max-width:560px){.ctl{grid-template-columns:1fr 1fr}.ctl button{grid-column:1/3}}
+.banner{border-radius:12px;padding:12px 14px;margin-top:16px;font-weight:700}
+.banner.ok{background:var(--okbg);color:var(--ok)}.banner.warn{background:var(--warnbg);color:var(--warn)}.banner.none{background:var(--panel);color:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--panel);border-radius:12px;padding:12px 14px}
+.stat span{display:block;font-size:13px;color:var(--soft);font-weight:700}
+.stat b{font-size:26px;font-weight:900;line-height:1.2}
+.stat.bad{background:var(--redbg)}.stat.bad b{color:var(--red)}
+.stat small{display:block;font-size:13px;color:var(--soft)}
+h2.sec{font-size:19px;font-weight:900;margin:28px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+h2.sec small{font-size:13px;color:var(--soft);font-weight:500}
+.its{border-top:1px solid var(--line)}
+.it{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 8px;border-bottom:1px solid var(--line)}
+.it.bad{background:var(--redbg)}
+.itn b{font-size:16px}
+.it .sub{display:block;font-size:13px;color:var(--soft)}
+.it .diff{align-self:start;font-size:16px;white-space:nowrap}
+.itq{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--soft)}
+.itq b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.itq em{font-style:normal;color:var(--red)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:13px;color:var(--soft);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.bad td{background:var(--redbg)}
+.tbl .sub{display:block;font-size:13px;color:var(--soft)}
+.diff{font-weight:900}.diff.bad{color:var(--red)}.diff.ok{color:var(--ok)}
+.filter{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;margin:0 0 8px}
+.filter input{width:20px;min-height:20px;height:20px}
+.cards{display:grid;gap:10px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .top{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.card .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--panel);color:var(--soft);margin-left:6px}
+.card .tag.post{background:var(--warnbg);color:var(--warn)}
+.empty{color:var(--soft);background:var(--panel);border-radius:12px;padding:14px}
+.signbox{border:2px solid var(--ink);border-radius:14px;padding:16px;margin-top:10px}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:700}
+.check input{width:24px;height:24px;min-height:24px;flex:none;margin-top:1px}
+.pad{position:relative;margin-top:6px;border:2px dashed var(--soft);border-radius:12px;background:#fff;touch-action:none;height:200px}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px}
+.pad .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--soft);pointer-events:none;font-size:18px}
+.padrow{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.send{width:100%;min-height:56px;font-size:18px;margin-top:16px}
+.signs{margin:8px 0 0;padding-left:1.2em}
+@media print{header,.ctl,.signbox,#out button{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>督導點收簽核</h1><a href="./">回到掃碼點貨</a></div></header>
+
+<main class="wrap">
+  <section class="login" id="login" hidden>
+    <h2>督導登入</h2>
+    <p class="hint">只有督導使用。密碼只存在這個瀏覽器分頁，關掉分頁就要重新輸入。</p>
+    <form id="loginform" autocomplete="off">
+      <div id="apiwrap"><label for="api">後台網址</label><input id="api" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <label for="pw">督導密碼</label><input id="pw" type="password">
+      <button class="go send" type="submit" id="logingo">登入</button>
+      <div class="msg" id="loginmsg" role="alert"></div>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="ctl">
+      <div><label for="brand">品牌</label><select id="brand"><option value="巨人">進擊的巨人</option><option value="布丁狗">布丁狗</option></select></div>
+      <div><label for="date">點收日期</label><input id="date" type="date"></div>
+      <button type="button" id="reload">重新整理</button>
+    </div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <div id="out"></div>
+
+    <h2 class="sec">督導簽核</h2>
+    <div class="signbox" id="signbox">
+      <p style="margin:0">確認上面的點收數量、差異與瑕疵都已經紀錄無誤後，在這裡簽名。簽名會連同當天的點收明細一起存到公司後台。</p>
+      <label for="sname">督導姓名</label><input id="sname" autocomplete="name">
+      <label for="snote">差異說明／備註 <span class="hint" id="noteneed"></span></label>
+      <textarea id="snote" placeholder="例如：杯墊-進擊的巨人少 2 件，已拍照回報公司"></textarea>
+      <label class="check"><input type="checkbox" id="sconfirm"><span id="sconfirmtext">我已確認當天的點收數量差異與瑕疵都有紀錄，確認無誤。</span></label>
+      <label id="padlabel">簽名（用手指或滑鼠在框內簽名）</label>
+      <div class="pad" id="pad"><canvas id="cv" aria-labelledby="padlabel"></canvas><div class="ph" id="padph">請在這裡簽名</div></div>
+      <div class="padrow"><span class="hint" id="signdate"></span><button type="button" id="clear">清除簽名</button></div>
+      <button class="go send" type="button" id="sign">送出簽核</button>
+      <div class="msg" id="signmsg" role="alert"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n || 0).toLocaleString();
+const ss = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch(e) { return null; } };
+let fieldCfg = {}; try { fieldCfg = JSON.parse(localStorage.getItem('stock.cfg')) || {}; } catch(e) {}
+let api = new URLSearchParams(location.search).get('api') || fieldCfg.api || '';
+let pw = ss('sup.pw') || '';
+let R = null, onlyDiff = false;
+const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; };
+const uid = () => 'S' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+async function call(body){
+  const r = await fetch(api, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({sup:pw}, body))});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || '後台錯誤');
+  return j;
+}
+function msg(id, text, kind){ const m = $(id); m.textContent = text; m.className = text ? 'msg show ' + kind : 'msg'; }
+
+// ---------------- login
+function showLogin(){
+  $('login').hidden = false; $('app').hidden = true;
+  $('apiwrap').hidden = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api);
+  $('api').value = api;
+  setTimeout(() => ($('apiwrap').hidden ? $('pw') : $('api')).focus(), 30);
+}
+$('loginform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!$('apiwrap').hidden) api = $('api').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api)) { $('apiwrap').hidden = false; msg('loginmsg', '後台網址格式不對，應以 https://script.google.com/macros/s/ 開頭、/exec 結尾。', 'err'); return; }
+  pw = $('pw').value.trim();
+  if (!pw) { msg('loginmsg', '請輸入督導密碼。', 'err'); return; }
+  $('logingo').disabled = true; msg('loginmsg', '登入中…', 'info');
+  try {
+    await call({action:'review', date:today(), brand:'巨人'});
+    ss('sup.pw', pw); ss('sup.api', api);
+    msg('loginmsg', '', ''); start();
+  } catch(err) {
+    msg('loginmsg', err.message === 'PIN' ? '督導密碼不對。（現場工讀生的密碼不能登入這裡）' : '連不上後台：' + err.message, 'err');
+  }
+  $('logingo').disabled = false;
+});
+
+// ---------------- review
+async function load(){
+  msg('msg', '讀取中…', 'info'); $('reload').disabled = true;
+  try {
+    const j = await call({action:'review', date:$('date').value, brand:$('brand').value});
+    R = j.review; draw(); msg('msg', '', '');
+  } catch(err) {
+    if (err.message === 'PIN') { ss('sup.pw', null); pw = ''; showLogin(); msg('loginmsg', '密碼已更換或失效，請重新登入。', 'err'); }
+    else msg('msg', '讀取失敗：' + err.message, 'err');
+  }
+  $('reload').disabled = false;
+}
+function draw(){
+  const r = R, t = r.totals, last = r.signs[r.signs.length - 1];
+  const newer = last ? r.scans - last.scans : 0;
+  let banner;
+  if (!r.scans && !r.defects.length) banner = `<div class="banner none">${esc(r.date)} 沒有點收紀錄。</div>`;
+  else if (!last) banner = `<div class="banner warn">${esc(r.date)} 還沒有督導簽核。</div>`;
+  else if (newer > 0) banner = `<div class="banner warn">已由 ${esc(last.name)} 於 ${esc(last.at)} 簽核，但簽核後又多了 ${newer} 筆點貨紀錄，請重新確認後再簽一次。</div>`;
+  else banner = `<div class="banner ok">已由 ${esc(last.name)} 於 ${esc(last.at)} 簽核。</div>`;
+
+  const stats = `<div class="stats">
+    <div class="stat"><span>當日點收品項</span><b>${r.items.length}</b><small>尚未點的品項 ${r.todo}</small></div>
+    <div class="stat"><span>當日點收件數</span><b>${fmt(t.g + t.s + t.d)}</b><small>大貨 ${fmt(t.g)}・備品 ${fmt(t.s)}・瑕疵 ${fmt(t.d)}</small></div>
+    <div class="stat ${t.diffItems ? 'bad' : ''}"><span>數量有差異的品項</span><b>${t.diffItems}</b><small>和櫃單比，有多有少</small></div>
+    <div class="stat ${r.defects.length ? 'bad' : ''}"><span>瑕疵登記</span><b>${r.defects.length} 筆</b><small>${fmt(r.defects.reduce((a, d) => a + d.q, 0))} 件</small></div>
+    <div class="stat ${r.badBoxes.length ? 'bad' : ''}"><span>箱入數不符</span><b>${r.badBoxes.length} 箱</b><small>當日共點 ${r.boxes} 箱</small></div>
+    <div class="stat"><span>點貨人</span><b style="font-size:17px">${esc(r.who.join('、') || '—')}</b></div>
+  </div>`;
+
+  const rows = r.items.filter(x => !onlyDiff || x.diff !== 0);
+  const items = r.items.length ? `<label class="filter"><input type="checkbox" id="onlydiff" ${onlyDiff ? 'checked' : ''}>只看有差異的品項</label>
+    <div class="its">${rows.map(x => `<div class="it ${x.diff ? 'bad' : ''}">
+      <div class="itn"><b>${esc(x.n)}</b><span class="sub">點貨人 ${esc(x.who.join('、') || '—')}${x.def ? `・瑕疵登記 ${x.def} 件` : ''}</span></div>
+      <span class="diff ${x.diff ? 'bad' : 'ok'}">${x.diff > 0 ? '多 ' + x.diff : x.diff < 0 ? '少 ' + (-x.diff) : '相符'}</span>
+      <div class="itq"><span>當日 大貨／備品／瑕疵<b>${x.today[0]}／${x.today[1]}／${x.today[2]}</b></span><span>累計實收／櫃單<b>${fmt(x.all)}／${x.eq ? fmt(x.eq) : '—'}</b></span><span>大貨樣<b>${x.sample ? '已撿 6 件' : x.eq && !x.diff ? '<em>未撿</em>' : '—'}</b></span></div>
+    </div>`).join('') || '<p class="empty">沒有差異品項</p>'}</div>
+    <p class="hint">「差異」是這個品項到目前為止的累計實收（大貨＋備品＋瑕疵）和櫃單應到數量相比。</p>` : '<p class="empty">這一天沒有點貨掃描紀錄。</p>';
+
+  const defects = r.defects.length ? `<div class="cards">${r.defects.map(d => `<div class="card"><div class="top"><span>${esc(d.n)}<span class="tag ${d.stage.indexOf('點收後') === 0 ? 'post' : ''}">${esc(d.stage.indexOf('點收後') === 0 ? '點收後發現' : '點收時')}</span></span><span>${d.q} 件</span></div>
+      <div>${esc(d.r)}${d.note ? '：' + esc(d.note) : ''}</div>
+      <div class="hint">${esc(d.t)}・${esc(d.who)}・照片 ${d.ph} 張・公司判定：${esc(d.judge || '待判定')}</div></div>`).join('')}</div>` : '<p class="empty">這一天沒有瑕疵登記。</p>';
+
+  const boxes = r.badBoxes.length ? `<div class="cards">${r.badBoxes.map(b => `<div class="card"><div class="top"><span>箱號 ${esc(b.no)}</span><span>${b.total} 件</span></div><div>${esc(b.content)}</div><div class="hint">${esc(b.t)}・${esc(b.who)}・${esc(b.result)}</div></div>`).join('')}</div>` : '<p class="empty">這一天沒有箱入數不符的箱子。</p>';
+
+  const signs = r.signs.length ? `<ol class="signs">${r.signs.map(s => `<li>${esc(s.at)}　${esc(s.name)}（當時 ${s.scans} 筆點貨紀錄）${s.note ? '：' + esc(s.note) : ''}</li>`).join('')}</ol>` : '<p class="empty">還沒有人簽核。</p>';
+
+  $('out').innerHTML = banner + stats +
+    `<h2 class="sec">點收明細 <small>${esc(r.brand === '巨人' ? '進擊的巨人' : r.brand)}・${esc(r.date)}</small></h2>${items}` +
+    `<h2 class="sec">瑕疵紀錄 <small>含點收後才發現的瑕疵</small></h2>${defects}` +
+    `<h2 class="sec">箱入數不符的箱子</h2>${boxes}` +
+    `<h2 class="sec">簽核紀錄</h2>${signs}`;
+
+  $('noteneed').textContent = t.diffItems ? '（有差異品項，必填）' : '（選填）';
+  $('signdate').textContent = '簽核日期：' + r.date;
+  $('signbox').hidden = false;
+  $('sign').disabled = !r.scans && !r.defects.length;
+}
+document.addEventListener('change', e => { if (e.target.id === 'onlydiff') { onlyDiff = e.target.checked; draw(); } });
+$('reload').addEventListener('click', load);
+$('date').addEventListener('change', load);
+$('brand').addEventListener('change', load);
+
+// ---------------- signature pad
+const cv = $('cv'), ctx = cv.getContext('2d');
+let strokes = 0, ink = 0, drawing = false, lastPt = null;
+function sizePad(){
+  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const keep = strokes ? cv.toDataURL() : null;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.6; ctx.strokeStyle = '#111';
+  if (keep) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, r.width, r.height); img.src = keep; }
+}
+const pt = e => { const r = cv.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; };
+cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; lastPt = pt(e); ctx.beginPath(); ctx.arc(lastPt.x, lastPt.y, 1.2, 0, 7); ctx.fillStyle = '#111'; ctx.fill(); strokes++; $('padph').hidden = true; });
+cv.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pt(e); ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ink += Math.hypot(p.x - lastPt.x, p.y - lastPt.y); lastPt = p; });
+['pointerup','pointercancel','pointerleave'].forEach(t => cv.addEventListener(t, () => { drawing = false; }));
+function clearPad(){ ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); strokes = 0; ink = 0; $('padph').hidden = false; }
+$('clear').addEventListener('click', clearPad);
+addEventListener('resize', () => { if (!$('app').hidden) sizePad(); });
+function sigPng(){
+  // 白底、寬最多 800px 的 PNG
+  const k = Math.min(1, 800 / cv.width), c = document.createElement('canvas');
+  c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+
+// ---------------- sign
+let sending = false;
+$('sign').addEventListener('click', async () => {
+  if (sending || !R) return;
+  const name = $('sname').value.trim(), note = $('snote').value.trim();
+  if (!name) { msg('signmsg', '請填督導姓名。', 'err'); $('sname').focus(); return; }
+  if (R.totals.diffItems && !note) { msg('signmsg', `有 ${R.totals.diffItems} 個品項數量有差異，請在差異說明寫明原因。`, 'err'); $('snote').focus(); return; }
+  if (!$('sconfirm').checked) { msg('signmsg', '請勾選「我已確認…確認無誤」。', 'err'); return; }
+  if (ink < 60) { msg('signmsg', '請在框內簽名。', 'err'); return; }
+  sending = true; $('sign').disabled = true; msg('signmsg', '送出中…', 'info');
+  try {
+    const j = await call({action:'sign', id:uid(), date:R.date, brand:R.brand, name, note, confirm:true, sig:sigPng()});
+    R = j.review; draw();
+    clearPad(); $('sconfirm').checked = false; $('snote').value = '';
+    msg('signmsg', '簽核完成，已存到公司後台。', 'ok');
+    try { localStorage.setItem('sup.name', name); } catch(e) {}
+  } catch(err) {
+    msg('signmsg', err.message === 'PIN' ? '督導密碼已失效，請重新整理頁面再登入。' : '送出失敗：' + err.message, 'err');
+  }
+  sending = false; $('sign').disabled = false;
+});
+
+// ---------------- start
+function start(){
+  $('login').hidden = true; $('app').hidden = false;
+  if (!$('date').value) $('date').value = today();
+  try { $('sname').value = localStorage.getItem('sup.name') || ''; } catch(e) {}
+  sizePad(); load();
+}
+if (!api) api = ss('sup.api') || '';
+if (pw && api) start(); else showLogin();
+}
+</script>
+</body>
+</html>
