@@ -31,6 +31,9 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .sync.ok{background:#1d4d2e;color:#c9f0d6}.sync.wait{background:#5a3d0a;color:#ffe2ad}.sync.err{background:#6b1020;color:#ffd0d7}
 .modebar{position:sticky;top:0;z-index:6;padding:8px clamp(14px,3vw,32px);font-weight:900;font-size:17px;text-align:center;color:#fff}
 .modebar.s{background:var(--warn)}.modebar.d{background:var(--red)}
+.practice{background:#2f4a9e;color:#fff;font-weight:900;text-align:center;padding:8px clamp(14px,3vw,32px);display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.practice button{min-height:36px;background:#fff;color:#2f4a9e;border:0;font-size:14px}
+.modelink{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-weight:700;font-size:14px;color:var(--ink);text-decoration:none}
 
 .wrap{max-width:1240px;margin:0 auto;padding:16px clamp(14px,3vw,32px) 24px}
 .modes{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -131,10 +134,10 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .tools button{font-size:14px;min-height:40px}
 
 .bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:2px solid var(--ink);padding:10px clamp(12px,3vw,32px) calc(10px + env(safe-area-inset-bottom))}
-.brow{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.brow .binfo{flex:1 1 160px;font-weight:700}
+.brow{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.brow .binfo{flex:1 1 auto;min-width:0;font-weight:700;font-size:15px;line-height:1.3}
 .brow .binfo small{display:block;color:var(--soft);font-weight:500;font-size:13px}
-.brow button{min-height:52px;font-size:16px}
+.brow button{min-height:52px;font-size:16px;padding:0 14px;white-space:nowrap;flex:none}
 .bdefect{color:var(--red);border-color:var(--red)}
 .bclose{background:var(--ink);color:#fff;border-color:var(--ink)}
 
@@ -196,6 +199,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
     <label class="who">點貨人 <input id="who" placeholder="輸入名字" autocomplete="off"></label>
   </div>
 </header>
+<div class="practice" id="practicebar" hidden>練習模式：掃的資料只存在這台裝置，不會送到正式後台 <button type="button" id="preset">清除練習資料</button></div>
 <div class="modebar" id="modebar" hidden></div>
 
 <main class="wrap" id="main-brand">
@@ -228,7 +232,8 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
       <div class="tools">
         <button id="soundbtn">掃描音效：開</button>
         <button id="resetcfg">重新設定連線</button>
-        <span class="hint" style="align-self:center">版本 2026-12-21c</span>
+        <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
+        <span class="hint" style="align-self:center">版本 2026-12-21d</span>
       </div>
     </aside>
   </section>
@@ -275,7 +280,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const TN = {g:'大貨', s:'備品', d:'瑕疵'};
 const BRANDS = ['巨人', '布丁狗'];
 const REASONS = ['破損', '刮傷', '髒汙', '缺件', '印刷不良', '包裝破損', '其他'];
-const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('stock.' + k)); localStorage.setItem('stock.' + k, JSON.stringify(v)); return true; } catch(e) { return v === undefined ? null : false; } };
+// 練習模式：網址加 ?practice。資料只存在這台裝置，絕不送到正式後台（只向後台讀商品清單）
+const PRACTICE = new URLSearchParams(location.search).has('practice');
+const NS = PRACTICE ? 'stockp.' : 'stock.';
+const LS = (k, v) => { const name = (k === 'cfg' || k === 'products' ? 'stock.' : NS) + k; try { if (v === undefined) return JSON.parse(localStorage.getItem(name)); localStorage.setItem(name, JSON.stringify(v)); return true; } catch(e) { return v === undefined ? null : false; } };
 
 let cfg = LS('cfg') || {};
 let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, hist:[]}, LS('ui') || {});
@@ -314,7 +322,28 @@ function status(p){
 const brandP = () => P.filter(p => p.brand === S.brand);
 
 // ---------------- server
+// 練習用的假後台：照正式後台的規則計算，但只存在本機
+function practiceApi(body){
+  const st = Object.assign({totals:{}, samples:{}, defects:{}}, LS('pserver') || {});
+  const acked = [];
+  (body.ops || []).forEach(o => { acked.push(o.id); const k = o.brand + '|' + o.i, t = st.totals[k] || [0,0,0], j = {g:0,s:1,d:2}[o.t]; t[j] = Math.max(0, t[j] + o.q); st.totals[k] = t; });
+  (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
+  (body.boxes || []).forEach(b => acked.push(b.id));
+  if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[]}; o.n++; o.q += d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
+  const z = n => String(n).padStart(2, '0'), now = new Date();
+  st.at = z(now.getHours()) + ':' + z(now.getMinutes()) + ':' + z(now.getSeconds());
+  LS('pserver', st);
+  return {ok:true, acked, state:st};
+}
 async function api(body){
+  if (PRACTICE && body.action !== 'init') return practiceApi(body);
+  if (PRACTICE && body.action === 'init') {   // 只讀商品清單，不讀也不寫正式點貨數字
+    const j = await realApi({action:'init'});
+    return {ok:true, products:j.products, state:practiceApi({})};
+  }
+  return realApi(body);
+}
+async function realApi(body){
   const r = await fetch(cfg.api, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({pin:cfg.pin}, body))});
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || '後台錯誤');
@@ -736,10 +765,21 @@ $('setupform').addEventListener('submit', async e => {
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(a)) { m.textContent = '後台網址格式不對，應以 https://script.google.com/macros/s/ 開頭、/exec 結尾。'; m.className = 'msg show err'; return; }
   $('setupgo').disabled = true; m.textContent = '連線中…'; m.className = 'msg show info';
   cfg = {api:a, pin};
-  try { await api({action:'state'}); LS('cfg', cfg); m.className = 'msg'; boot(); }
+  try { await realApi({action:'state'}); LS('cfg', cfg); m.className = 'msg'; boot(); }
   catch(err) { cfg = {}; m.textContent = err.message === 'PIN' ? '現場密碼不對。' : '連不上後台：' + err.message; m.className = 'msg show err'; }
   $('setupgo').disabled = false;
 });
+if (PRACTICE) {
+  document.title = '【練習】快閃店倉儲小幫手';
+  $('practicebar').hidden = false;
+  $('modelink').textContent = '回到正式模式'; $('modelink').href = location.pathname;
+  let parmed = false;
+  $('preset').addEventListener('click', e => {
+    if (!parmed) { parmed = true; e.target.textContent = '再按一次確認清除'; setTimeout(() => { parmed = false; e.target.textContent = '清除練習資料'; }, 3000); return; }
+    ['pserver','queue','ui','server'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
+    location.reload();
+  });
+}
 saveUI();
 boot();
 }
