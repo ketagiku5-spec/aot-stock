@@ -339,6 +339,12 @@ const brandP = () => P.filter(p => p.brand === S.brand);
 function practiceApi(body){
   const st = Object.assign({totals:{}, samples:{}, defects:{}}, LS('pserver') || {});
   const acked = [];
+  // 練習紀錄（給督導練習簽核頁用），只存在這台裝置
+  const lg = Object.assign({ops:[], boxes:[], defects:[]}, LS('plog') || {});
+  (body.ops || []).forEach(o => { if (o.t === 'g' || o.t === 's') lg.ops.push({at:o.at, brand:o.brand, i:o.i, t:o.t, q:o.q, who:o.who}); });
+  (body.boxes || []).forEach(b => lg.boxes.push({at:b.at, brand:b.brand, who:b.who, no:b.no, total:b.total, content:b.content, result:b.result}));
+  if (body.defect) { const d = body.defect; lg.defects.push({at:d.at, brand:d.brand, i:d.i, who:d.who, qty:d.qty, reasons:d.reasons, note:d.note, ph:(d.photos || []).length, box:d.box, stage:d.stage}); }
+  if (body.ops || body.boxes || body.defect) { ['ops','boxes','defects'].forEach(k => { if (lg[k].length > 5000) lg[k] = lg[k].slice(-5000); }); LS('plog', lg); }
   (body.ops || []).forEach(o => { acked.push(o.id); const k = o.brand + '|' + o.i, t = st.totals[k] || [0,0], j = {g:0,s:1}[o.t]; if (j === undefined) return; t[j] = Math.max(0, t[j] + o.q); st.totals[k] = t; });
   (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
   (body.boxes || []).forEach(b => acked.push(b.id));
@@ -758,11 +764,11 @@ if (PRACTICE) {
   document.title = '【練習】快閃店倉儲小幫手';
   $('practicebar').hidden = false;
   $('modelink').textContent = '回到正式模式'; $('modelink').href = location.pathname;
-  $('suplink').hidden = true;
+  $('suplink').href = 'sup.html?practice'; $('suplink').textContent = '督導簽核（練習）';
   let parmed = false;
   $('preset').addEventListener('click', e => {
     if (!parmed) { parmed = true; e.target.textContent = '再按一次確認清除'; setTimeout(() => { parmed = false; e.target.textContent = '清除練習資料'; }, 3000); return; }
-    ['pserver','queue','ui','server'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
+    ['pserver','queue','ui','server','plog','signs'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
     location.reload();
   });
 }

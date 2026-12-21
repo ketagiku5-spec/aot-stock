@@ -76,11 +76,14 @@ h2.sec small{font-size:13px;color:var(--soft);font-weight:500}
 .padrow{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
 .send{width:100%;min-height:56px;font-size:18px;margin-top:16px}
 .signs{margin:8px 0 0;padding-left:1.2em}
+.practice{background:#2f4a9e;color:#fff;font-weight:900;text-align:center;padding:8px clamp(14px,3vw,32px);display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.practice button{min-height:36px;background:#fff;color:#2f4a9e;border:0;font-size:14px}
 @media print{header,.ctl,.signbox,#out button{display:none}}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1>督導點收簽核</h1><a href="./">回到掃碼點貨</a></div></header>
+<header><div class="wrap"><h1>督導點收簽核</h1><a href="./" id="backlink">回到掃碼點貨</a></div></header>
+<div class="practice" id="practicebar" hidden>練習模式：總表用這台裝置的點貨練習資料，簽核只存在這台裝置，不會送到正式後台 <button type="button" id="preset">清除練習簽核</button></div>
 
 <main class="wrap">
   <section class="login" id="login" hidden>
@@ -129,16 +132,66 @@ let fieldCfg = {}; try { fieldCfg = JSON.parse(localStorage.getItem('stock.cfg')
 let api = new URLSearchParams(location.search).get('api') || fieldCfg.api || '';
 let pw = ss('sup.pw') || '';
 let R = null, onlyDiff = false;
+// 練習模式：網址加 ?practice。不連後台、不需要督導密碼
+const PRACTICE = new URLSearchParams(location.search).has('practice');
+const pget = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } };
+const pset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e) { return false; } };
 const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; };
 const uid = () => 'S' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
 async function call(body){
+  if (PRACTICE) return practiceCall(body);
   const r = await fetch(api, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({sup:pw}, body))});
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || '後台錯誤');
   return j;
 }
 function msg(id, text, kind){ const m = $(id); m.textContent = text; m.className = text ? 'msg show ' + kind : 'msg'; }
+
+// ---------------- practice (local only)
+const dayOf = v => { const m = String(v || '').match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); return m ? m[1] + '/' + m[2].padStart(2, '0') + '/' + m[3].padStart(2, '0') : ''; };
+const hm = v => { const m = String(v || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+function practiceReview(date, brand){
+  const day = dayOf(date) || dayOf(today());
+  const prods = (pget('stock.products') || []).filter(p => p.brand === brand);
+  if (!prods.length) throw new Error('這台裝置還沒有商品資料，請先打開一次點貨練習模式');
+  const byI = {}; prods.forEach(p => { byI[p.i] = p; });
+  const st = pget('stockp.pserver') || {totals:{}, samples:{}};
+  const lg = Object.assign({ops:[], boxes:[], defects:[]}, pget('stockp.plog') || {});
+  const items = {}, whoAll = {};
+  const item = i => items[i] || (items[i] = {i, n:byI[i].n, eq:byI[i].eq, today:[0, 0], who:[], def:0});
+  let scans = 0;
+  lg.ops.forEach(o => { if (o.brand !== brand || dayOf(o.at) !== day || !byI[o.i]) return; scans++; const it = item(o.i); it.today[o.t === 's' ? 1 : 0] += o.q; if (o.who) { whoAll[o.who] = 1; if (!it.who.includes(o.who)) it.who.push(o.who); } });
+  const defects = lg.defects.filter(d => d.brand === brand && dayOf(d.at) === day).map(d => {
+    if (byI[d.i]) item(d.i).def += d.qty;
+    return {t:hm(d.at), who:d.who || '', i:d.i, n:byI[d.i] ? byI[d.i].n : '', q:d.qty, r:(d.reasons || []).join('、'), note:d.note || '', ph:d.ph || 0, box:d.box || '', judge:'待判定', stage:d.stage === 'post' ? '點收後發現（不影響大貨數量）' : '點收時'};
+  });
+  const dayBoxes = lg.boxes.filter(b => b.brand === brand && dayOf(b.at) === day);
+  const badBoxes = dayBoxes.filter(b => String(b.result || '').indexOf('不符') === 0).map(b => ({t:hm(b.at), who:b.who || '', no:b.no, total:b.total, content:b.content, result:b.result}));
+  const list = Object.keys(items).map(Number).sort((a, b) => a - b).map(i => {
+    const it = items[i], t = (st.totals || {})[brand + '|' + i] || [0, 0], all = (t[0] || 0) + (t[1] || 0);
+    return {i, n:it.n, eq:it.eq, today:it.today, total:[t[0] || 0, t[1] || 0, it.def], all, diff:it.eq ? all - it.eq : all, sample:!!(st.samples || {})[brand + '|' + i], who:it.who, def:it.def};
+  });
+  const signs = (pget('stockp.signs') || []).filter(s => s.date === day && s.brand === brand);
+  return {date:day, brand, items:list, defects, badBoxes, boxes:dayBoxes.length, scans, who:Object.keys(whoAll),
+    totals:{g:list.reduce((a, x) => a + x.today[0], 0), s:list.reduce((a, x) => a + x.today[1], 0), d:defects.reduce((a, x) => a + x.q, 0), diffItems:list.filter(x => x.diff !== 0).length, unsampled:list.filter(x => x.eq && !x.diff && !x.sample).length},
+    todo:prods.filter(p => p.eq && !(((st.totals || {})[p.brand + '|' + p.i] || [0, 0]).reduce((a, b) => a + b, 0))).length, signs};
+}
+async function practiceCall(body){
+  await new Promise(r => setTimeout(r, 120));
+  if (body.action === 'review') return {ok:true, review:practiceReview(body.date, body.brand)};
+  if (body.action === 'sign') {
+    const rv = practiceReview(body.date, body.brand);
+    if (!rv.scans && !rv.defects.length) throw new Error('這一天沒有點收紀錄，不需要簽核');
+    if (rv.totals.diffItems && !body.note) throw new Error('有數量差異的品項，請在差異說明寫明原因');
+    const z = n => String(n).padStart(2, '0'), d = new Date();
+    const list = pget('stockp.signs') || [];
+    list.push({date:rv.date, brand:rv.brand, at:`${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`, name:body.name, scans:rv.scans, note:body.note});
+    if (!pset('stockp.signs', list.slice(-50))) throw new Error('這台裝置的暫存空間已滿');
+    return {ok:true, review:practiceReview(body.date, body.brand)};
+  }
+  throw new Error('未知的動作');
+}
 
 // ---------------- login
 function showLogin(){
@@ -267,7 +320,7 @@ $('sign').addEventListener('click', async () => {
     const j = await call({action:'sign', id:uid(), date:R.date, brand:R.brand, name, note, confirm:true, sig:sigPng()});
     R = j.review; draw();
     clearPad(); $('sconfirm').checked = false; $('snote').value = '';
-    msg('signmsg', '簽核完成，已存到公司後台。', 'ok');
+    msg('signmsg', PRACTICE ? '練習簽核完成（只存在這台裝置，沒有送到後台）。' : '簽核完成，已存到公司後台。', 'ok');
     try { localStorage.setItem('sup.name', name); } catch(e) {}
   } catch(err) {
     msg('signmsg', err.message === 'PIN' ? '督導密碼已失效，請重新整理頁面再登入。' : '送出失敗：' + err.message, 'err');
@@ -282,8 +335,20 @@ function start(){
   try { $('sname').value = localStorage.getItem('sup.name') || ''; } catch(e) {}
   sizePad(); load();
 }
-if (!api) api = ss('sup.api') || '';
-if (pw && api) start(); else showLogin();
+if (PRACTICE) {
+  document.title = '【練習】督導點收簽核';
+  $('practicebar').hidden = false; $('backlink').href = './?practice'; $('backlink').textContent = '回到點貨練習';
+  let armed = false;
+  $('preset').addEventListener('click', e => {
+    if (!armed) { armed = true; e.target.textContent = '再按一次確認清除'; setTimeout(() => { armed = false; e.target.textContent = '清除練習簽核'; }, 3000); return; }
+    try { localStorage.removeItem('stockp.signs'); } catch(_) {}
+    e.target.textContent = '清除練習簽核'; armed = false; load();
+  });
+  start();
+} else {
+  if (!api) api = ss('sup.api') || '';
+  if (pw && api) start(); else showLogin();
+}
 }
 </script>
 </body>
