@@ -95,6 +95,11 @@ details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:40px;display:flex;align-items:center}
 .morebox{display:grid;gap:10px;margin-top:8px}
 .morebox .row2{display:flex;gap:8px;flex-wrap:wrap}
+.adj{display:grid;gap:6px}
+.adjrow{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;gap:8px;align-items:center;background:var(--panel);border-radius:10px;padding:6px 8px 6px 12px}
+.adjrow span{font-weight:700}.adjrow b{font-size:20px;margin-left:6px;font-variant-numeric:tabular-nums}
+.qty select{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--bg);font-size:16px}
+#moveform input{width:80px;min-height:48px;font-size:20px;font-weight:900;text-align:center;border:1px solid var(--line);border-radius:10px}
 .qty{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .qty input{width:100px;min-height:48px;font-size:22px;font-weight:900;text-align:center;border:2px solid var(--ink);border-radius:12px}
 .go{background:var(--red);border-color:var(--red);color:#fff}
@@ -223,6 +228,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
       <div class="tools">
         <button id="soundbtn">掃描音效：開</button>
         <button id="resetcfg">重新設定連線</button>
+        <span class="hint" style="align-self:center">版本 2026-12-21c</span>
       </div>
     </aside>
   </section>
@@ -452,11 +458,24 @@ function viewRecv(p, bump, callSample){
     ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}</div>` : ''}
     <div style="margin-top:14px">${typeBtns()}</div>
     ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''} ${callSample ? 'call' : ''}">${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}<button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
-    <details class="more"><summary>更多：修正數量、復原、手動輸入</summary>
+    <details class="more" ${S.moreOpen ? 'open' : ''}><summary>更多：修正數量、復原、手動輸入</summary>
       <div class="morebox">
-        <div class="row2"><button type="button" id="minus1">掃多了，${TN[lt]} −1</button><button type="button" id="undo">復原上一個動作</button></div>
-        <form class="qty" id="entry"><label for="qty" style="font-weight:700">手動加</label><input id="qty" type="number" inputmode="numeric" min="1" value="1"><span>件 ${TN[S.type]}</span><button type="submit" class="go">加上去</button></form>
-        <p class="hint" style="margin:0">手動加用在條碼破損、沒有條碼的商品。</p>
+        <div class="adj">${['g','s','d'].map(t => `<div class="adjrow"><span>${TN[t]} <b>${c[t]}</b></span><button type="button" data-adj="${t}" data-n="-1" aria-label="${TN[t]}減 1">−1</button><button type="button" data-adj="${t}" data-n="1" aria-label="${TN[t]}加 1">+1</button></div>`).join('')}</div>
+        <form class="qty" id="entry">
+          <select id="esign" aria-label="加或減"><option value="1">加</option><option value="-1">減</option></select>
+          <input id="qty" type="number" inputmode="numeric" min="1" value="1" aria-label="件數"><span>件</span>
+          <select id="etype" aria-label="類別">${['g','s','d'].map(t => `<option value="${t}" ${S.type === t ? 'selected' : ''}>${TN[t]}</option>`).join('')}</select>
+          <button type="submit" class="go">確認</button>
+        </form>
+        <form class="qty" id="moveform">
+          <span>把</span><input id="mqty" type="number" inputmode="numeric" min="1" value="1" aria-label="移動件數"><span>件</span>
+          <select id="mfrom" aria-label="從哪一類">${['g','s','d'].map(t => `<option value="${t}">${TN[t]}</option>`).join('')}</select>
+          <span>改成</span>
+          <select id="mto" aria-label="改成哪一類">${['g','s','d'].map(t => `<option value="${t}" ${t === 's' ? 'selected' : ''}>${TN[t]}</option>`).join('')}</select>
+          <button type="submit">改類別</button>
+        </form>
+        <div class="row2"><button type="button" id="undo">復原上一個動作</button></div>
+        <p class="hint" style="margin:0">−1／+1 用在掃錯、漏掃；「改類別」用在掃成大貨其實是備品之類的情況；手動加用在條碼破損、沒有條碼的商品。改瑕疵數量不會刪除已送出的瑕疵照片紀錄。</p>
       </div>
     </details>
     ${boxList()}</div>`;
@@ -583,6 +602,7 @@ $('dsend').addEventListener('click', () => {
 });
 
 // ---------------- events
+document.addEventListener('toggle', e => { if (e.target.classList?.contains('more')) { S.moreOpen = e.target.open; saveUI(); } }, true);
 $('scanform').addEventListener('submit', e => { e.preventDefault(); const v = $('scan').value; $('scan').value = ''; find(v, true); });
 $('q').addEventListener('input', () => render());
 $('sort').addEventListener('change', e => { S.sort = e.target.value; saveUI(); render(); });
@@ -608,7 +628,13 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-t]'); if (t) { S.type = t.dataset.t; saveUI(); render(); msg('之後每掃一次記為「' + TN[S.type] + '」', 'info'); $('scan').focus(); return; }
   const p = byKey[S.cur];
   if (e.target.id === 'samplebtn' && p) { Q.samples.push({id:uid(), brand:p.brand, i:p.i, v:!sampled(p), who:S.who}); saveQ(); render(); }
-  if (e.target.id === 'minus1' && p) { const ty = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type; if (add(p, -1, ty)) { render(); msg(p.n + ' ' + TN[ty] + ' −1', 'info'); } $('scan').focus(); }
+  const a = e.target.closest('[data-adj]');
+  if (a && p) {
+    const ty = a.dataset.adj, n = +a.dataset.n;
+    if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
+    if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　目前大貨 ${cnt(p).g}・備品 ${cnt(p).s}・瑕疵 ${cnt(p).d}`, 'info'); }
+    else msg(TN[ty] + ' 已經是 0，不能再減。', 'err');
+  }
   if (e.target.id === 'undo') undo();
 });
 document.addEventListener('submit', e => {
@@ -619,17 +645,31 @@ document.addEventListener('submit', e => {
   const q = parseInt(raw, 10);
   if (!q || q < 1 || q > 5000) { msg('請輸入 1 到 5000 的數量', 'err'); return; }
   if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  add(p, q); render(true); msg(`${p.n} ${TN[S.type]} +${q}　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info'); $('scan').focus();
+  const ty = $('etype').value, sign = +$('esign').value;
+  if (!add(p, sign * q, ty)) { msg(`${TN[ty]} 只有 ${cnt(p)[ty]} 件，不能減 ${q} 件。`, 'err'); return; }
+  render(true); msg(`${p.n} ${TN[ty]} ${sign > 0 ? '+' : '−'}${q}　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info'); $('scan').focus();
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'moveform') return; e.preventDefault();
+  const p = byKey[S.cur]; if (!p) return;
+  const q = parseInt($('mqty').value, 10), from = $('mfrom').value, to = $('mto').value;
+  if (!q || q < 1) { msg('請輸入件數', 'err'); return; }
+  if (from === to) { msg('「改成」要選不同的類別', 'err'); return; }
+  if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
+  if (cnt(p)[from] < q) { msg(`${TN[from]} 只有 ${cnt(p)[from]} 件，不能改 ${q} 件。`, 'err'); return; }
+  add(p, -q, from, true); add(p, q, to, true);
+  S.hist.push({k:key(p), t:to, q, from}); saveUI();
+  render(true); msg(`${p.n}：${q} 件${TN[from]}改成${TN[to]}`, 'info');
 });
 function undo(){
   const h = S.hist.pop(); if (!h) { msg('沒有可以復原的動作', 'info'); return; }
   const p = byKey[h.k]; if (!p) return;
   let ok;
-  if (h.from) { ok = add(p, -h.q, 'd', true); if (ok) add(p, h.q, h.from, true); }
+  if (h.from) { ok = add(p, -h.q, h.t, true); if (ok) add(p, h.q, h.from, true); }
   else ok = add(p, -h.q, h.t, true);
   if (!ok) { S.hist.push(h); msg('無法復原：數量已經是 0', 'err'); return; }
   saveUI(); render();
-  msg('已復原：' + p.n + (h.from ? ` ${h.q} 件瑕疵改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + (h.t === 'd' ? '（瑕疵照片紀錄仍保留在後台，需要的話請公司刪除）' : ''), 'info');
+  msg('已復原：' + p.n + (h.from ? ` ${h.q} 件${TN[h.t]}改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + (h.t === 'd' ? '（瑕疵照片紀錄仍保留在後台，需要的話請公司刪除）' : ''), 'info');
 }
 document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.id.slice(5); saveUI(); render(); $('scan').focus(); }));
 $('who').addEventListener('change', e => { S.who = e.target.value.trim(); saveUI(); render(); $('scan').focus(); });
