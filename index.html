@@ -151,6 +151,17 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .nums .dn strong{color:var(--red)}
 .postnote{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:15px}
 
+.showbox{margin-top:12px}
+.showbox button.bshow{width:100%;min-height:52px;font-size:16px;background:var(--bg);border:2px solid var(--ink)}
+.showlist{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+.showlist li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.showlist li span{flex:1 1 auto;min-width:0}
+.postbox .showlist li button{width:auto;min-height:38px;font-size:14px;padding:0 12px;flex:none;border:1px solid var(--line)}
+.postbox button.bshow{border-color:var(--ink)}
+.showlist li.wait{color:var(--soft)}
+.chips.src button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.srchint{background:var(--panel);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:14px}
+.sheetin input.place{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
 .sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
 .sheetin{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.sheet{align-items:center}.sheetin{border-radius:18px}}
@@ -244,7 +255,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-22a</span>
+        <span class="hint" style="align-self:center">版本 2026-12-22b</span>
       </div>
     </aside>
   </section>
@@ -281,6 +292,23 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
     <button type="button" class="go send" id="dsend">送出瑕疵紀錄</button>
   </div>
 </div>
+<div class="sheet" id="ssheet" hidden role="dialog" aria-modal="true" aria-labelledby="stitle">
+  <div class="sheetin">
+    <h2 id="stitle">展示品登記 <button type="button" id="sclose" aria-label="關閉">✕</button></h2>
+    <p id="sname" style="margin:6px 0 0;font-size:18px;font-weight:700"></p>
+    <h3>這件展示品從哪裡拿的？</h3>
+    <div class="chips src" id="ssrc"></div>
+    <p class="srchint" id="shint"></p>
+    <h3>數量</h3>
+    <div class="stepper"><button type="button" id="sminus" aria-label="減少">−</button><output id="sqty">1</output><button type="button" id="splus" aria-label="增加">＋</button></div>
+    <h3>展示照（至少 1 張，最多 3 張）</h3>
+    <div class="photos" id="sphotos"></div>
+    <h3><label for="splace">展示位置（選填，例如：入口展示桌）</label></h3>
+    <input class="place" id="splace" maxlength="40" autocomplete="off">
+    <p class="err" id="serr" role="alert"></p>
+    <button type="button" class="go send" id="ssend">送出展示品登記</button>
+  </div>
+</div>
 <div class="flash" id="flash" aria-hidden="true"></div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -290,6 +318,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TN = {g:'大貨', s:'備品', d:'瑕疵'};
 const BRANDS = ['巨人', '布丁狗'];
+const SRC = {g:'大貨', s:'備品', d:'大貨瑕疵', c:'公司樣品'};
+const SRC_HINT = {g:'從可販售的大貨拿出來展示，會從現場庫存扣掉。', s:'從備品拿出來展示，會從可用備品扣掉。', d:'有瑕疵、不適合賣的大貨拿來展示。請先用「登記瑕疵」留紀錄，再登記展示品。', c:'公司另外提供的樣品，不影響大貨和備品數量。'};
 const REASONS = ['破損', '刮傷', '髒汙', '缺件', '印刷不良', '包裝破損', '其他'];
 // 練習模式：網址加 ?practice。資料只存在這台裝置，絕不送到正式後台（只向後台讀商品清單）
 const PRACTICE = new URLSearchParams(location.search).has('practice');
@@ -302,15 +332,16 @@ if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
 if (!S.hist) S.hist = [];
 if (S.type !== 'g' && S.type !== 's') S.type = 'g';
 S.hist = S.hist.filter(h => h.t === 'g' || h.t === 's');
-let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[]}, LS('queue') || {});
+let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[]}, LS('queue') || {});
 let P = [], byKey = {}, byB = {};
-let server = {totals:{}, samples:{}, defects:{}};
+let server = {totals:{}, samples:{}, defects:{}, shows:{}};
 const saveUI = () => LS('ui', S);
 function saveQ(){ if (!LS('queue', Q)) msg('這台裝置的暫存空間已滿，請盡快連上網路讓資料上傳。', 'err'); }
 const key = p => p.brand + '|' + p.i;
 const uid = () => S.dev + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length;
+const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length;
+const anySheet = () => !$('sheet').hidden || !$('ssheet').hidden;
 
 function cnt(p){
   // 點收數量只有大貨、備品兩類；瑕疵品算在大貨裡，瑕疵件數另外看瑕疵紀錄（defInfo）
@@ -326,6 +357,15 @@ function defInfo(p){
   Q.defects.forEach(d => { if (d.brand + '|' + d.i === k) { o.n++; o.q += d.qty; if (d.stage === 'post') o.pq += d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); } });
   return o;
 }
+// 展示品：後台已收到的＋還在本機排隊的，扣掉排隊中的作廢
+function showInfo(p){
+  const k = key(p), sv = (server.shows || {})[k] || {}, o = {g:sv.g || 0, s:sv.s || 0, d:sv.d || 0, c:sv.c || 0, list:(sv.list || []).map(x => Object.assign({}, x))};
+  Q.shows.forEach(x => { if (x.brand + '|' + x.i === k) { o[x.src] += x.qty; o.list.push({id:x.id, at:x.at.slice(0, 16), src:x.src, q:x.qty, who:x.who, place:x.place, wait:true}); } });
+  Q.cancels.forEach(c => { const it = o.list.find(x => x.id === c.id); if (it && !it.gone) { it.gone = true; o[it.src] = Math.max(0, o[it.src] - it.q); } });
+  o.list = o.list.filter(x => !x.gone);
+  o.n = o.g + o.s + o.d + o.c;
+  return o;
+}
 function status(p){
   const t = tot(p);
   if (!p.eq) return t ? ['bad','不在本批櫃單'] : ['na','本批未到貨'];
@@ -338,7 +378,7 @@ const brandP = () => P.filter(p => p.brand === S.brand);
 // ---------------- server
 // 練習用的假後台：照正式後台的規則計算，但只存在本機
 function practiceApi(body){
-  const st = Object.assign({totals:{}, samples:{}, defects:{}}, LS('pserver') || {});
+  const st = Object.assign({totals:{}, samples:{}, defects:{}, shows:{}}, LS('pserver') || {});
   const acked = [];
   // 練習紀錄（給督導練習簽核頁用），只存在這台裝置
   const lg = Object.assign({ops:[], boxes:[], defects:[]}, LS('plog') || {});
@@ -350,6 +390,8 @@ function practiceApi(body){
   (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
   (body.boxes || []).forEach(b => acked.push(b.id));
   if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[], pq:0}; o.n++; o.q += d.qty; if (d.stage === 'post') o.pq = (o.pq || 0) + d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
+  if (body.show) { const d = body.show, k = d.brand + '|' + d.i, o = st.shows[k] || {g:0, s:0, d:0, c:0, list:[]}; if (!o.list.some(x => x.id === d.id)) { o[d.src] += d.qty; o.list.push({id:d.id, at:d.at.slice(0, 16), src:d.src, q:d.qty, who:d.who, place:d.place}); o.list = o.list.slice(-8); } st.shows[k] = o; }
+  if (body.cancel) { Object.values(st.shows).forEach(o => { const it = o.list.find(x => x.id === body.cancel.id); if (it) { o[it.src] = Math.max(0, o[it.src] - it.q); o.list = o.list.filter(x => x !== it); } }); }
   const z = n => String(n).padStart(2, '0'), now = new Date();
   st.at = z(now.getHours()) + ':' + z(now.getMinutes()) + ':' + z(now.getSeconds());
   LS('pserver', st);
@@ -386,6 +428,16 @@ async function tick(){
       const d = Q.defects[0];
       j = await api({action:'defect', defect:d});
       Q.defects = Q.defects.filter(x => x.id !== d.id); saveQ();
+      if (!j.state) j = await api({action:'state'});
+    } else if (Q.shows.length) {
+      const d = Q.shows[0];
+      j = await api({action:'show', show:d});
+      Q.shows = Q.shows.filter(x => x.id !== d.id); saveQ();
+      if (!j.state) j = await api({action:'state'});
+    } else if (Q.cancels.length) {
+      const c = Q.cancels[0];
+      j = await api({action:'showcancel', cancel:c});
+      Q.cancels = Q.cancels.filter(x => x.op !== c.op); saveQ();
       if (!j.state) j = await api({action:'state'});
     } else j = await api({action:'state'});
     server = j.state; lastPoll = Date.now(); failing = false;
@@ -517,15 +569,21 @@ function viewRecv(p, bump, callSample){
     </details>
     ${boxList()}</div>`;
 }
+let cancelArm = null, cancelTimer = 0;
 function viewLook(p){
   if (!p) return `<div class="empty"><b>掃描商品即可查詢</b>顯示品名、售價、限購與點貨狀況。查詢模式不會增加點貨數量。</div>`;
-  const c = cnt(p), st = status(p), di = defInfo(p);
+  const c = cnt(p), st = status(p), di = defInfo(p), si = showInfo(p);
   return `<div class="card"><div class="pname">${esc(p.n)}</div>
     <div class="meta">${p.l ? `<span class="tag">${esc(p.l)}</span>` : '<span>不限購</span>'}</div>
     <dl class="info"><dt>售價</dt><dd>${esc(p.p)}</dd><dt>國際條碼</dt><dd>${esc(p.b || '無條碼')}</dd><dt>產品編號</dt><dd>${esc(p.c)}</dd>
     <dt>外箱標示</dt><dd>${esc(p.box || '本批未到貨')}</dd><dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
     <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? '已撿 6 件' : (p.eq ? '尚未撿' : '—')}</dd>
-    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) : '無'}</dd></dl>
+    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) : '無'}</dd>
+    <dt>展示品</dt><dd>${si.n ? ['g','s','d','c'].filter(t => si[t]).map(t => SRC[t] + ' ' + si[t]).join('・') + ' 件' : '尚未登記'}</dd></dl>
+    <div class="postbox"><button type="button" class="bshow" id="showbtn">展示品登記</button>
+      <p class="hint">拿商品出來展示時登記來源並拍展示照，資料會同步到現場的展示品來源登記表。</p>
+      ${si.list.length ? `<ul class="showlist">${si.list.slice().reverse().map(x => `<li class="${x.wait ? 'wait' : ''}"><span>${esc(x.at.slice(5))}　${SRC[x.src]} ${x.q} 件${x.place ? '・' + esc(x.place) : ''}・${esc(x.who)}${x.wait ? '（上傳中）' : ''}</span><button type="button" data-cancel="${esc(x.id)}">${cancelArm === x.id ? '確定作廢？' : '登記錯了'}</button></li>`).join('')}</ul>` : ''}
+    </div>
     ${p.eq ? `<div class="postbox"><button type="button" class="bdefect" id="postdefect">登記瑕疵（點收後才發現）</button><p class="hint">上架、銷售時才發現的瑕疵用這裡登記。只做紀錄，不會改變點收的大貨數量。</p></div>` : ''}</div>`;
 }
 function render(bump, callSample){
@@ -631,6 +689,71 @@ $('dsend').addEventListener('click', () => {
   beep(true); msg(`已登記瑕疵：${p.n} ${n} 件${post ? '（點收後發現，大貨數量不變）' : ''}，照片會自動上傳。`, 'ok');
 });
 
+// ---------------- display item (展示品) sheet
+let SH = null;
+function openShow(){
+  const p = byKey[S.cur];
+  if (!p || p.brand !== S.brand) { beep(false); msg('請先掃條碼或點選要登記的商品，再按「展示品登記」。', 'err'); return; }
+  if (!S.who) { msg('請先在上方輸入你的名字，再登記展示品', 'err'); $('who').focus(); return; }
+  SH = {p, src:'', qty:1, photos:[]};
+  $('sname').textContent = p.n; $('splace').value = '';
+  drawShow();
+  $('ssheet').hidden = false;
+  try { scanner && scanner.pause(true); } catch(e) {}
+  setTimeout(() => $('ssrc').querySelector('button')?.focus(), 30);
+}
+function closeShow(){
+  $('ssheet').hidden = true; SH = null;
+  try { scanner && scanner.resume(); } catch(e) {}
+  render(); $('scan').focus();
+}
+function drawShow(keepErr){
+  if (!keepErr) $('serr').textContent = '';
+  $('ssrc').innerHTML = Object.keys(SRC).map(t => `<button type="button" data-src="${t}" aria-pressed="${SH.src === t}">${SRC[t]}</button>`).join('');
+  const di = defInfo(SH.p);
+  $('shint').hidden = !SH.src;
+  $('shint').textContent = SH.src ? SRC_HINT[SH.src] + (SH.src === 'd' && !di.n ? '（這項商品目前沒有瑕疵紀錄）' : '') : '';
+  $('sqty').textContent = SH.qty;
+  $('sphotos').innerHTML = SH.photos.map((src, k) => `<div class="ph"><img src="${src}" alt="展示照 ${k + 1}"><button type="button" data-srm="${k}" aria-label="刪除展示照 ${k + 1}">✕</button></div>`).join('')
+    + (SH.photos.length < 3 ? `<label class="addph" tabindex="0" role="button" id="saddl">＋<span>拍展示照</span><input type="file" id="sfile" accept="image/*" capture="environment"></label>` : '');
+}
+$('ssheet').addEventListener('click', e => {
+  if (e.target.id === 'ssheet' || e.target.id === 'sclose') { closeShow(); return; }
+  const b = e.target.closest('[data-src]'); if (b) { SH.src = b.dataset.src; drawShow(); return; }
+  const rm = e.target.closest('[data-srm]'); if (rm) { SH.photos.splice(+rm.dataset.srm, 1); drawShow(); return; }
+  if (e.target.id === 'sminus') { SH.qty = Math.max(1, SH.qty - 1); drawShow(); }
+  if (e.target.id === 'splus') { SH.qty = Math.min(99, SH.qty + 1); drawShow(); }
+});
+$('ssheet').addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeShow();
+  if (e.target.id === 'saddl' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('sfile').click(); }
+});
+$('ssheet').addEventListener('change', async e => {
+  if (e.target.id !== 'sfile') return;
+  const f = e.target.files[0]; if (!f) return;
+  try { SH.photos.push(await shrink(f)); drawShow(); } catch(err) { $('serr').textContent = '照片讀取失敗，請再拍一次。'; }
+});
+$('ssend').addEventListener('click', () => {
+  const p = SH.p;
+  if (!SH.src) { $('serr').textContent = '請選擇展示品來源。'; return; }
+  if (!SH.photos.length) { $('serr').textContent = '請至少拍 1 張展示照。'; return; }
+  const place = $('splace').value.trim().slice(0, 40);
+  Q.shows.push({id:uid(), brand:p.brand, i:p.i, src:SH.src, qty:SH.qty, place, who:S.who, dev:S.dev, at:stamp(), photos:SH.photos});
+  saveQ();
+  const t = SRC[SH.src], n = SH.qty; closeShow();
+  beep(true); msg(`已登記展示品：${p.n}（${t} ${n} 件），照片會自動上傳。`, 'ok');
+});
+function cancelShow(id){
+  const p = byKey[S.cur]; if (!p) return;
+  if (cancelArm !== id) { cancelArm = id; clearTimeout(cancelTimer); cancelTimer = setTimeout(() => { cancelArm = null; render(); }, 4000); render(); return; }
+  cancelArm = null; clearTimeout(cancelTimer);
+  const q = Q.shows.findIndex(x => x.id === id);
+  if (q >= 0) Q.shows.splice(q, 1);   // 還沒上傳：直接拿掉
+  else Q.cancels.push({op:uid(), id, who:S.who, at:stamp()});
+  saveQ(); render();
+  msg('已作廢這筆展示品登記。', 'info');
+}
+
 // ---------------- events
 document.addEventListener('toggle', e => { if (e.target.classList?.contains('more')) { S.moreOpen = e.target.open; saveUI(); } }, true);
 $('scanform').addEventListener('submit', e => { e.preventDefault(); const v = $('scan').value; $('scan').value = ''; find(v, true); });
@@ -651,7 +774,7 @@ $('bclose').addEventListener('click', () => {
   $('scan').focus();
 });
 document.addEventListener('click', e => {
-  if (!$('sheet').hidden) return;
+  if (anySheet()) return;
   const k = e.target.closest('[data-k]'); if (k && byKey[k.dataset.k]) { pick(byKey[k.dataset.k]); return; }
   const b = e.target.closest('[data-b]'); if (b) { S.brand = b.dataset.b; S.cur = null; saveUI(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
@@ -667,6 +790,8 @@ document.addEventListener('click', e => {
   }
   if (e.target.id === 'undo') undo();
   if (e.target.id === 'postdefect') openDefect('post');
+  if (e.target.id === 'showbtn') openShow();
+  const cx = e.target.closest('[data-cancel]'); if (cx) cancelShow(cx.dataset.cancel);
 });
 function setCount(inp){
   const p = byKey[S.cur]; if (!p) return;
@@ -703,7 +828,7 @@ $('resetcfg').addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   const a = document.activeElement;
-  if (!$('sheet').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (anySheet() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   if (e.key.length === 1) $('scan').focus();
 });
@@ -749,7 +874,7 @@ async function boot(){
 function load(prods, st){
   P = prods || []; byKey = {}; byB = {};
   P.forEach(p => { byKey[key(p)] = p; if (p.b) byB[p.brand + '|' + p.b] = p; });
-  if (st) server = Object.assign({totals:{}, samples:{}, defects:{}}, st);
+  if (st) server = Object.assign({totals:{}, samples:{}, defects:{}, shows:{}}, st);
 }
 $('setupform').addEventListener('submit', async e => {
   e.preventDefault();
