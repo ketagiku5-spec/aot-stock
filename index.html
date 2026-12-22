@@ -93,6 +93,7 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .sample.done{background:var(--okbg);color:var(--ok)}
 .sample.call{outline:3px solid var(--warn);animation:pulse 1.2s 3}
 @keyframes pulse{50%{outline-color:transparent}}
+.sample .snote{display:block;margin-top:6px;color:var(--red);font-size:16px}
 .sample button{min-height:40px;border-color:currentColor;background:transparent;color:inherit}
 details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:40px;display:flex;align-items:center}
@@ -243,7 +244,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-21f</span>
+        <span class="hint" style="align-self:center">版本 2026-12-22a</span>
       </div>
     </aside>
   </section>
@@ -452,7 +453,7 @@ function find(q, fromKeyboard){
       const callSample = s[0] === 'ok' && before !== 'ok' && !sampled(p);
       render(true, callSample);
       if (!p.eq) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
-      else if (callSample) { beep(true); msg(`${p.n} 數量相符！請從大貨撿 6 件大貨樣，撿好按「已撿 6 件」。`, 'ok'); }
+      else if (callSample) { beep(true); msg(`${p.n} 數量相符！請從大貨撿 6 件大貨樣${p.sn ? '，另外' + p.sn : ''}，撿好按「已撿 6 件」。`, 'ok'); }
       else { beep(s[0] !== 'bad'); msg(`${p.n} ${TN[S.type]} +1　累計 ${tot(p)} / ${p.eq}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
       return;
     }
@@ -505,7 +506,7 @@ function viewRecv(p, bump, callSample){
     <div class="nums"><div><span>大貨</span><strong>${c.g}</strong></div><div><span>備品</span><strong>${c.s}</strong></div><div class="dn"><span>其中瑕疵</span><strong>${di.q}</strong></div></div>
     ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}</div>` : ''}
     <div style="margin-top:14px">${typeBtns()}</div>
-    ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''} ${callSample ? 'call' : ''}">${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}<button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
+    ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''} ${callSample ? 'call' : ''}"><span>${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}${p.sn ? `<b class="snote">另外：${esc(p.sn)}</b>` : ''}</span><button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
     <details class="more" ${S.moreOpen ? 'open' : ''}><summary>數量不對？在這裡修正</summary>
       <div class="morebox">
         <p class="hint" style="margin:0">直接把數字改成實際件數，或按 −／＋ 調整。</p>
