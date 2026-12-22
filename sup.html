@@ -186,7 +186,7 @@ async function practiceCall(body){
     if (rv.totals.diffItems && !body.note) throw new Error('有數量差異的品項，請在差異說明寫明原因');
     const z = n => String(n).padStart(2, '0'), d = new Date();
     const list = pget('stockp.signs') || [];
-    list.push({date:rv.date, brand:rv.brand, at:`${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`, name:body.name, scans:rv.scans, note:body.note});
+    list.push({date:rv.date, brand:rv.brand, at:`${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`, name:body.name, scans:rv.scans, defects:rv.defects.length, note:body.note});
     if (!pset('stockp.signs', list.slice(-50))) throw new Error('這台裝置的暫存空間已滿');
     return {ok:true, review:practiceReview(body.date, body.brand)};
   }
@@ -231,11 +231,11 @@ async function load(){
 }
 function draw(){
   const r = R, t = r.totals, last = r.signs[r.signs.length - 1];
-  const newer = last ? r.scans - last.scans : 0;
+  const newer = last ? r.scans - last.scans : 0, newerDef = last && last.defects !== undefined ? r.defects.length - last.defects : 0;
   let banner;
   if (!r.scans && !r.defects.length) banner = `<div class="banner none">${esc(r.date)} 沒有點收紀錄。</div>`;
   else if (!last) banner = `<div class="banner warn">${esc(r.date)} 還沒有督導簽核。</div>`;
-  else if (newer > 0) banner = `<div class="banner warn">已由 ${esc(last.name)} 於 ${esc(last.at)} 簽核，但簽核後又多了 ${newer} 筆點貨紀錄，請重新確認後再簽一次。</div>`;
+  else if (newer > 0 || newerDef > 0) banner = `<div class="banner warn">已由 ${esc(last.name)} 於 ${esc(last.at)} 簽核，但簽核後又多了${[newer > 0 ? ` ${newer} 筆點貨紀錄` : '', newerDef > 0 ? ` ${newerDef} 筆瑕疵登記` : ''].filter(String).join('、')}，請重新確認後再簽一次。</div>`;
   else banner = `<div class="banner ok">已由 ${esc(last.name)} 於 ${esc(last.at)} 簽核。</div>`;
 
   const stats = `<div class="stats">

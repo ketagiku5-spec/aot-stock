@@ -151,6 +151,9 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .nums .dn strong{color:var(--red)}
 .postnote{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:15px}
 
+.failbox{background:var(--redbg);color:var(--red);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:15px}
+.failbox ul{margin:6px 0 8px 1.2em;padding:0}
+.failbox button{min-height:40px;font-size:14px;border-color:currentColor;background:transparent;color:inherit}
 .showbox{margin-top:12px}
 .showbox button.bshow{width:100%;min-height:52px;font-size:16px;background:var(--bg);border:2px solid var(--ink)}
 .showlist{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
@@ -238,6 +241,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
     <div class="camfeed" id="camfeed" role="status">把條碼放進框裡</div>
   </div>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  <div class="failbox" id="failbox" hidden></div>
   <div class="picks" id="picks" hidden></div>
   <section class="grid">
     <div id="main"></div>
@@ -255,7 +259,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-22b</span>
+        <span class="hint" style="align-self:center">版本 2026-12-22c</span>
       </div>
     </aside>
   </section>
@@ -279,15 +283,16 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
   <div class="sheetin">
     <h2 id="dtitle">登記瑕疵 <button type="button" id="dclose" aria-label="關閉">✕</button></h2>
     <p id="dname" style="margin:6px 0 0;font-size:18px;font-weight:700"></p>
-    <p class="postnote" id="dpost">瑕疵品仍算在大貨數量裡，這裡只留紀錄和照片給公司判定，<b>不會改變點收數量</b>。</p>
+    <p class="postnote" id="dpost">瑕疵品仍算在大貨數量裡。文字說明和照片會合併成一份瑕疵單給公司判定，<b>不會改變點收數量</b>。</p>
     <h3>原因（可複選）</h3>
     <div class="chips" id="dreasons"></div>
     <h3>數量</h3>
     <div class="stepper"><button type="button" id="dminus" aria-label="減少">−</button><output id="dqty">1</output><button type="button" id="dplus" aria-label="增加">＋</button></div>
+    <h3><label for="dnote">瑕疵位置與狀況（必填）</label></h3>
+    <textarea id="dnote" maxlength="200" placeholder="寫出在哪裡、什麼樣子，例如：外盒左上角壓傷約 1 公分；正面人物臉部有黑色髒汙"></textarea>
+    <p class="hint" style="margin:4px 0 0">只看照片常常看不出問題在哪，請一定要寫清楚位置。</p>
     <h3>照片（至少 1 張，最多 3 張）</h3>
     <div class="photos" id="dphotos"></div>
-    <h3><label for="dnote">補充說明（選了「其他」必填）</label></h3>
-    <textarea id="dnote"></textarea>
     <p class="err" id="derr" role="alert"></p>
     <button type="button" class="go send" id="dsend">送出瑕疵紀錄</button>
   </div>
@@ -332,7 +337,7 @@ if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
 if (!S.hist) S.hist = [];
 if (S.type !== 'g' && S.type !== 's') S.type = 'g';
 S.hist = S.hist.filter(h => h.t === 'g' || h.t === 's');
-let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[]}, LS('queue') || {});
+let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], failed:[]}, LS('queue') || {});
 let P = [], byKey = {}, byB = {};
 let server = {totals:{}, samples:{}, defects:{}, shows:{}};
 const saveUI = () => LS('ui', S);
@@ -408,12 +413,21 @@ async function api(body){
 async function realApi(body){
   const r = await fetch(cfg.api, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({pin:cfg.pin}, body))});
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error || '後台錯誤');
+  if (!j.ok) { const e = new Error(j.error || '後台錯誤'); e.server = true; throw e; }
   return j;
 }
-let busy = false, lastPoll = 0, failing = false;
+// 後台明確拒收（資料本身有問題）就不要一直重送卡住後面的資料；密碼錯、忙碌、逾時、網路斷線都算暫時性，會自動重試
+const rejected = e => e.server && e.message !== 'PIN' && !/鎖|lock|忙|逾時|timeout|Exception|Service|服務/i.test(e.message);
+function reject(kind, item, e){
+  Q.failed.push({kind, at:stamp(), err:e.message, name:(byKey[item.brand + '|' + item.i] || {}).n || '', id:item.id || item.op});
+  if (Q.failed.length > 30) Q.failed = Q.failed.slice(-30);
+  saveQ();
+  msg(`有一筆${kind}被後台退回：${(byKey[item.brand + '|' + item.i] || {}).n || ''}（${e.message}）。請重新登記一次。`, 'err');
+}
+let busy = false, lastPoll = 0, failing = false, lastFail = 0, sending = '';
 async function tick(){
   if (busy || !cfg.api) return;
+  if (failing && Date.now() - lastFail < 8000) return;   // 斷線時每 8 秒重試一次，不要一直打後台
   const small = Q.ops.length + Q.boxes.length + Q.samples.length;
   if (!pending() && Date.now() - lastPoll < 15000) return;
   busy = true;
@@ -424,32 +438,27 @@ async function tick(){
       const ack = new Set(j.acked);
       Q.ops = Q.ops.filter(o => !ack.has(o.id)); Q.boxes = Q.boxes.filter(b => !ack.has(b.id)); Q.samples = Q.samples.filter(s => !ack.has(s.id));
       saveQ();
-    } else if (Q.defects.length) {
-      const d = Q.defects[0];
-      j = await api({action:'defect', defect:d});
-      Q.defects = Q.defects.filter(x => x.id !== d.id); saveQ();
-      if (!j.state) j = await api({action:'state'});
-    } else if (Q.shows.length) {
-      const d = Q.shows[0];
-      j = await api({action:'show', show:d});
-      Q.shows = Q.shows.filter(x => x.id !== d.id); saveQ();
-      if (!j.state) j = await api({action:'state'});
-    } else if (Q.cancels.length) {
-      const c = Q.cancels[0];
-      j = await api({action:'showcancel', cancel:c});
-      Q.cancels = Q.cancels.filter(x => x.op !== c.op); saveQ();
-      if (!j.state) j = await api({action:'state'});
+    } else if (Q.defects.length || Q.shows.length || Q.cancels.length) {
+      // 有照片的資料一次送一筆
+      const [list, action, field, kind] = Q.defects.length ? ['defects', 'defect', 'defect', '瑕疵登記'] : Q.shows.length ? ['shows', 'show', 'show', '展示品登記'] : ['cancels', 'showcancel', 'cancel', '展示品作廢'];
+      const d = Q[list][0], idOf = x => x.id + '|' + (x.op || '');
+      sending = d.id;
+      try { j = await api({action, [field]:d}); }
+      catch(e) { if (!rejected(e)) throw e; Q[list] = Q[list].filter(x => idOf(x) !== idOf(d)); reject(kind, d, e); j = null; }
+      finally { sending = ''; }
+      if (j) { Q[list] = Q[list].filter(x => idOf(x) !== idOf(d)); saveQ(); }
+      if (!j || !j.state) j = await api({action:'state'});
     } else j = await api({action:'state'});
     server = j.state; lastPoll = Date.now(); failing = false;
     LS('server', server);
     render();
   } catch(e) {
-    failing = e.message === 'PIN' ? 'PIN' : true;
+    failing = e.message === 'PIN' ? 'PIN' : true; lastFail = Date.now();
     syncBadge();
   } finally { busy = false; }
 }
 setInterval(tick, 1500);
-addEventListener('online', tick);
+addEventListener('online', () => { lastFail = 0; tick(); });
 addEventListener('beforeunload', e => { if (pending()) { e.preventDefault(); e.returnValue = ''; } });
 function syncBadge(){
   const n = pending(), b = $('sync');
@@ -571,7 +580,7 @@ function viewRecv(p, bump, callSample){
 }
 let cancelArm = null, cancelTimer = 0;
 function viewLook(p){
-  if (!p) return `<div class="empty"><b>掃描商品即可查詢</b>顯示品名、售價、限購與點貨狀況。查詢模式不會增加點貨數量。</div>`;
+  if (!p) return `<div class="empty"><b>掃描或點選商品即可查詢</b>顯示品名、售價、限購與點貨狀況，也可以在這裡登記展示品、點收後才發現的瑕疵。查詢模式不會增加點貨數量。</div>`;
   const c = cnt(p), st = status(p), di = defInfo(p), si = showInfo(p);
   return `<div class="card"><div class="pname">${esc(p.n)}</div>
     <div class="meta">${p.l ? `<span class="tag">${esc(p.l)}</span>` : '<span>不限購</span>'}</div>
@@ -597,6 +606,8 @@ function render(bump, callSample){
   mb.hidden = !has || S.mode !== 'recv' || S.type === 'g';
   mb.className = 'modebar ' + S.type; mb.textContent = `模式：${TN[S.type]}（每掃一件記為${TN[S.type]}）`;
   syncBadge();
+  const fb = $('failbox'); fb.hidden = !Q.failed.length;
+  if (Q.failed.length) fb.innerHTML = `<b>有 ${Q.failed.length} 筆資料被後台退回，沒有存進後台，請重新登記：</b><ul>${Q.failed.map(f => `<li>${esc(f.at.slice(5, 16))} ${esc(f.kind)}・${esc(f.name)}（${esc(f.err)}）</li>`).join('')}</ul><button type="button" id="failok">已重新登記，清除這個提醒</button>`;
   if (!has) return;
   document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.id === 'mode-' + S.mode));
   const p = byKey[S.cur]?.brand === S.brand ? byKey[S.cur] : null;
@@ -679,14 +690,14 @@ $('sheet').addEventListener('change', async e => {
 $('dsend').addEventListener('click', () => {
   const note = $('dnote').value.trim(), p = D.p;
   if (!D.reasons.length) { $('derr').textContent = '請至少選一個原因。'; return; }
-  if (D.reasons.includes('其他') && !note) { $('derr').textContent = '選了「其他」，請在補充說明寫原因。'; return; }
+  if (note.replace(/\s/g, '').length < 4) { $('derr').textContent = '請用文字寫出瑕疵的位置與狀況（至少 4 個字），例如：外盒左上角壓傷。'; $('dnote').focus(); return; }
   if (!D.photos.length) { $('derr').textContent = '請至少拍 1 張照片。'; return; }
   // 瑕疵品仍算在大貨裡：登記只留紀錄，不動點收數量
   saveUI();
   Q.defects.push({id:uid(), brand:p.brand, i:p.i, qty:D.qty, reasons:D.reasons, note, who:S.who, dev:S.dev, box:D.post ? '' : S.dev + '-' + S.boxNo, at:stamp(), photos:D.photos, stage:D.post ? 'post' : 'recv'});
   saveQ();
   const n = D.qty, post = D.post; closeDefect(); render(true);
-  beep(true); msg(`已登記瑕疵：${p.n} ${n} 件${post ? '（點收後發現，大貨數量不變）' : ''}，照片會自動上傳。`, 'ok');
+  beep(true); msg(`已登記瑕疵：${p.n} ${n} 件${post ? '（點收後發現，大貨數量不變）' : ''}，照片與瑕疵單會自動上傳到後台。`, 'ok');
 });
 
 // ---------------- display item (展示品) sheet
@@ -748,7 +759,7 @@ function cancelShow(id){
   if (cancelArm !== id) { cancelArm = id; clearTimeout(cancelTimer); cancelTimer = setTimeout(() => { cancelArm = null; render(); }, 4000); render(); return; }
   cancelArm = null; clearTimeout(cancelTimer);
   const q = Q.shows.findIndex(x => x.id === id);
-  if (q >= 0) Q.shows.splice(q, 1);   // 還沒上傳：直接拿掉
+  if (q >= 0 && sending !== id) Q.shows.splice(q, 1);   // 還沒上傳：直接拿掉（正在上傳的那筆改成送作廢）
   else Q.cancels.push({op:uid(), id, who:S.who, at:stamp()});
   saveQ(); render();
   msg('已作廢這筆展示品登記。', 'info');
@@ -791,6 +802,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'undo') undo();
   if (e.target.id === 'postdefect') openDefect('post');
   if (e.target.id === 'showbtn') openShow();
+  if (e.target.id === 'failok') { Q.failed = []; saveQ(); render(); }
   const cx = e.target.closest('[data-cancel]'); if (cx) cancelShow(cx.dataset.cancel);
 });
 function setCount(inp){
