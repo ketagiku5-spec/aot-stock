@@ -286,7 +286,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-22e</span>
+        <span class="hint" style="align-self:center">版本 2026-12-23a</span>
       </div>
     </aside>
   </section>
@@ -1041,6 +1041,13 @@ $('camclose').addEventListener('click', stopCam);
 
 // ---------------- start
 async function boot(){
+  // 後台重新部署、網址換了：用「掃碼網址?api=新後台網址」打開，就換成新網址，密碼和本機暫存資料都保留
+  const newApi = new URLSearchParams(location.search).get('api');
+  if (cfg.api && cfg.pin && newApi && newApi !== cfg.api && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(newApi)) {
+    cfg.api = newApi; LS('cfg', cfg);
+    history.replaceState(null, '', location.pathname + (PRACTICE ? '?practice' : ''));
+    setTimeout(() => msg('已換成新的後台網址，暫存的資料會自動補傳。', 'ok'), 800);
+  }
   if (!cfg.api || !cfg.pin) { $('setup').hidden = false; $('app').hidden = true; const q = new URLSearchParams(location.search).get('api'); if (q) $('api').value = q; return; }
   $('setup').hidden = true; $('app').hidden = false;
   const cached = LS('products'); if (cached) load(cached, LS('server'));
