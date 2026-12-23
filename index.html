@@ -138,6 +138,9 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .dbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .dbtns button{flex:1 1 220px;min-height:52px;font-size:16px}
 .dbtns button:not(.go){background:var(--bg);border:2px solid var(--ink);color:var(--ink)}
+.zooms{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.zooms button{min-width:56px;min-height:40px;font-size:15px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.zooms button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .boxlist{background:var(--panel);border-radius:14px;padding:12px 16px;margin-top:14px}
 .boxlist h3{font-size:16px;font-weight:900}
 .boxlist ul{margin:6px 0 0;padding:0;list-style:none;font-size:15px}
@@ -264,6 +267,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
   </form>
   <div class="cam" id="cam" hidden>
     <div id="reader"></div>
+    <div class="zooms" id="zooms" hidden role="group" aria-label="相機放大倍率"><button type="button" data-zoom="1" aria-pressed="false">1×</button><button type="button" data-zoom="2" aria-pressed="true">2×</button><button type="button" data-zoom="3" aria-pressed="false">3×</button></div>
     <div class="camtop"><button id="camclose">關閉相機</button></div>
     <div class="camfeed" id="camfeed" role="status">把條碼放進框裡</div>
   </div>
@@ -286,7 +290,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-23a</span>
+        <span class="hint" style="align-self:center">版本 2026-12-23b</span>
       </div>
     </aside>
   </section>
@@ -377,6 +381,9 @@ const key = p => p.brand + '|' + p.i;
 const uid = () => S.dev + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
 const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length + Q.boxups.length;
+// 手機、平板（觸控螢幕）不要自動把游標放進輸入框，否則會跳出鍵盤；相機開著時也不要。外接掃描器打字時會自動接上（見 keydown）
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+function focusScan(){ if (TOUCH || scanner) return; $('scan').focus(); }
 const anySheet = () => !$('sheet').hidden || !$('ssheet').hidden || !$('fsheet').hidden;
 
 function cnt(p){
@@ -752,7 +759,7 @@ function openDefect(stage){
 function closeDefect(){
   $('sheet').hidden = true; D = null;
   try { scanner && scanner.resume(); } catch(e) {}
-  $('scan').focus();
+  focusScan();
 }
 function drawDefect(){
   $('derr').textContent = '';
@@ -819,7 +826,7 @@ function openShow(){
 function closeShow(){
   $('ssheet').hidden = true; SH = null;
   try { scanner && scanner.resume(); } catch(e) {}
-  render(); $('scan').focus();
+  render(); focusScan();
 }
 function drawShow(keepErr){
   if (!keepErr) $('serr').textContent = '';
@@ -887,14 +894,14 @@ $('bclose').addEventListener('click', () => {
   }
   startFlow('ok', chk, n, content); beep(true);
   msg(`第 ${S.boxNo} 箱點完，共 ${n} 件，${chk[0] === '符合' ? '數量相符' : chk[1]}。請照綠框的步驟收尾。`, 'ok');
-  $('scan').focus();
+  focusScan();
 });
 document.addEventListener('click', e => {
   if (anySheet()) return;
   const k = e.target.closest('[data-k]'); if (k && byKey[k.dataset.k]) { pick(byKey[k.dataset.k]); return; }
   const b = e.target.closest('[data-b]'); if (b) { S.brand = b.dataset.b; S.cur = null; saveUI(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
-  const t = e.target.closest('[data-t]'); if (t) { S.type = t.dataset.t; saveUI(); render(); msg('之後每掃一次記為「' + TN[S.type] + '」', 'info'); $('scan').focus(); return; }
+  const t = e.target.closest('[data-t]'); if (t) { S.type = t.dataset.t; saveUI(); render(); msg('之後每掃一次記為「' + TN[S.type] + '」', 'info'); focusScan(); return; }
   const p = byKey[S.cur];
   if (e.target.id === 'samplebtn' && p) { Q.samples.push({id:uid(), brand:p.brand, i:p.i, v:!sampled(p), who:S.who}); saveQ(); render(); }
   const a = e.target.closest('[data-adj]');
@@ -906,7 +913,7 @@ document.addEventListener('click', e => {
     else msg(TN[ty] + ' 已經是 0，不能再減。', 'err');
   }
   if (e.target.id === 'undo') undo();
-  if (e.target.id === 'newcount') { S.ended = false; S.done = []; saveUI(); render(); $('scan').focus(); }
+  if (e.target.id === 'newcount') { S.ended = false; S.done = []; saveUI(); render(); focusScan(); }
   if (e.target.id === 'postdefect') openDefect('post');
   if (e.target.id === 'showbtn') openShow();
   if (e.target.id === 'failok') { Q.failed = []; saveQ(); render(); }
@@ -948,7 +955,7 @@ function recountBox(){
   saveQ();
   S.flow = null; S.box = {}; S.boxT = {}; S.hist = []; saveUI(); render();
   beep(true); msg(`已扣回第 ${f.local} 箱的 ${back} 件，請從第一件重新掃這一箱。`, 'info');
-  $('scan').focus();
+  focusScan();
 }
 function confirmBox(){
   const f = S.flow; if (!f || f.step !== 'decide') return;
@@ -983,7 +990,7 @@ function finishBox(end){
   const was = S.type;
   S.flow = null; S.boxNo++; S.box = {}; S.boxT = {}; S.type = 'g'; S.ended = !!end; saveUI(); render();
   msg(end ? `本次清點已結束，共 ${S.done.length} 箱。` : `開始第 ${S.boxNo} 箱，拆箱後直接掃。${was !== 'g' ? '已自動切回大貨模式。' : ''}`, 'info');
-  if (end) window.scrollTo({top:0, behavior:'smooth'}); else $('scan').focus();
+  if (end) window.scrollTo({top:0, behavior:'smooth'}); else focusScan();
 }
 function undo(){
   if (S.flow) { msg(flowWait(), 'err'); return; }
@@ -996,8 +1003,8 @@ function undo(){
   saveUI(); render();
   msg('已復原：' + p.n + (h.from ? ` ${h.q} 件${TN[h.t]}改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + '', 'info');
 }
-document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.id.slice(5); saveUI(); render(); $('scan').focus(); }));
-$('who').addEventListener('change', e => { S.who = e.target.value.trim(); saveUI(); render(); $('scan').focus(); });
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => { S.mode = b.id.slice(5); saveUI(); render(); focusScan(); }));
+$('who').addEventListener('change', e => { S.who = e.target.value.trim(); saveUI(); render(); focusScan(); });
 $('soundbtn').addEventListener('click', () => { S.sound = !S.sound; saveUI(); render(); });
 let armed = false;
 $('resetcfg').addEventListener('click', e => {
@@ -1013,20 +1020,44 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------------- live camera (top part of the screen)
-let scanner = null, lastCode = '', lastSeen = 0;
+let scanner = null, lastOk = 0, camHint = 0;
+const CAM_GAP = 2000;   // 相機掃到一件後，2 秒內不再收任何條碼，避免同一件被掃兩次
+const ZOOM = 2;         // 相機開啟時預設放大倍率
+const QR_LIKE = /QR|DATA_MATRIX|AZTEC|PDF_417|MAXICODE/i;
+function camSay(t, ms){ $('camfeed').textContent = t; clearTimeout(camHint); if (ms) camHint = setTimeout(() => { if (scanner) $('camfeed').textContent = '把條碼放進框裡'; }, ms); }
+async function setZoom(z){
+  try {
+    const cap = scanner.getRunningTrackCapabilities();
+    if (!cap || !cap.zoom) return false;
+    const v = Math.min(cap.zoom.max, Math.max(cap.zoom.min, z));
+    await scanner.applyVideoConstraints({advanced:[{zoom:v}]});
+    document.querySelectorAll('[data-zoom]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.zoom === z)));
+    return true;
+  } catch(e) { return false; }
+}
 async function startCam(){
   if (!window.Html5Qrcode) { msg('相機元件載入失敗，請確認網路後重新整理。', 'err'); return; }
-  if (S.mode === 'recv' && !S.who) { msg('請先在上方輸入點貨人名字，再開始掃。', 'err'); $('who').focus(); return; }
-  $('cam').hidden = false; $('cambtn').hidden = true; $('camfeed').textContent = '把條碼放進框裡';
+  if (S.mode === 'recv' && !S.who) { msg('請先在上方輸入點貨人名字，再開始掃。', 'err'); return; }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 收起鍵盤
+  $('cam').hidden = false; $('cambtn').hidden = true; $('zooms').hidden = true; camSay('相機開啟中…');
   const F = Html5QrcodeSupportedFormats;
-  scanner = new Html5Qrcode('reader', {formatsToSupport:[F.EAN_13, F.EAN_8, F.UPC_A, F.CODE_128], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
+  // 只認商品條碼（一維條碼），不認二維碼
+  scanner = new Html5Qrcode('reader', {formatsToSupport:[F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
   try {
-    await scanner.start({facingMode:'environment'}, {fps:12, qrbox:(w, h) => ({width:Math.floor(w * .8), height:Math.max(60, Math.floor(h * .35))})}, code => {
+    await scanner.start({facingMode:'environment'}, {fps:12, qrbox:(w, h) => ({width:Math.floor(w * .8), height:Math.max(60, Math.floor(h * .35))}),
+      videoConstraints:{facingMode:'environment', width:{ideal:1920}, height:{ideal:1080}}}, (code, res) => {
+      const fmt = String(res?.result?.format?.formatName || '');
+      // 二維碼、或不是 8～14 位數字的碼（例如旁邊資訊用的碼）一律略過，不算數也不跳錯誤
+      if (QR_LIKE.test(fmt) || !/^\d{8,14}$/.test(String(code).trim())) { camSay('偵測到二維碼或其他碼，已略過，請對準商品條碼', 1500); return; }
       const now = Date.now();
-      if (code === lastCode && now - lastSeen < 800) { lastSeen = now; return; }   // same item still in view
-      lastCode = code; lastSeen = now;
+      if (now - lastOk < CAM_GAP) return;   // 2 秒內不收第二件
+      lastOk = now;
       find(code, false);
+      camSay('已讀取，2 秒後可掃下一件', CAM_GAP);
     }, () => {});
+    const zoomed = await setZoom(ZOOM);
+    $('zooms').hidden = !zoomed;
+    camSay(zoomed ? '把條碼放進框裡（已放大 ' + ZOOM + ' 倍）' : '把條碼放進框裡');
   } catch(e) {
     $('cam').hidden = true; $('cambtn').hidden = false; scanner = null;
     msg('無法開啟相機：請允許此網頁使用相機（網址列旁的權限設定），或改用 USB 掃描器。', 'err');
@@ -1034,10 +1065,11 @@ async function startCam(){
 }
 async function stopCam(){
   if (scanner) { try { await scanner.stop(); scanner.clear(); } catch(e) {} scanner = null; }
-  $('cam').hidden = true; $('cambtn').hidden = false; lastCode = '';
+  $('cam').hidden = true; $('cambtn').hidden = false; lastOk = 0;
 }
 $('cambtn').addEventListener('click', startCam);
 $('camclose').addEventListener('click', stopCam);
+$('zooms').addEventListener('click', e => { const b = e.target.closest('[data-zoom]'); if (b && scanner) setZoom(+b.dataset.zoom); });
 
 // ---------------- start
 async function boot(){
@@ -1055,7 +1087,7 @@ async function boot(){
     const j = await api({action:'init'});
     LS('products', j.products); LS('server', j.state); load(j.products, j.state); failing = false;
   } catch(e) { failing = e.message === 'PIN' ? 'PIN' : true; if (!cached) msg('連不上後台：' + e.message + '。請檢查網路，或按「重新設定連線」。', 'err'); }
-  render(); $('scan').focus();
+  render(); focusScan();
   if (S.flow && S.flow.step === 'number' && !S.flow.no) getNo();   // 取箱號時網頁被關掉：重新取（同一個要求不會拿到兩個號碼）
 }
 function load(prods, st){
