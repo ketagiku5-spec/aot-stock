@@ -94,6 +94,9 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .sample.call{outline:3px solid var(--warn);animation:pulse 1.2s 3}
 @keyframes pulse{50%{outline-color:transparent}}
 .sample .snote{display:block;margin-top:6px;color:var(--red);font-size:16px}
+.sample.wait{background:var(--panel);color:var(--soft);font-weight:600}
+.sample.call{background:var(--redbg);color:var(--red);border:2px solid var(--red)}
+.sample.call button.go{background:var(--red);color:#fff;border-color:var(--red);min-height:48px;font-size:16px}
 .sample button{min-height:40px;border-color:currentColor;background:transparent;color:inherit}
 details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:40px;display:flex;align-items:center}
@@ -138,6 +141,13 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .dbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .dbtns button{flex:1 1 220px;min-height:52px;font-size:16px}
 .dbtns button:not(.go){background:var(--bg);border:2px solid var(--ink);color:var(--ink)}
+.fsam{margin-top:12px;background:var(--bg);border:2px solid var(--warn);border-radius:12px;padding:12px}
+.fsam > b{color:var(--warn);font-size:16px}
+.fsam ul{list-style:none;margin:8px 0 0;padding:0}
+.fsam li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.fsam li small{display:block;color:var(--red);font-weight:700}
+.fsam li em{font-style:normal;color:#1d7a3a;font-weight:700;font-size:14px;text-align:right}
+.fsam li button{flex:none;min-height:46px;font-size:15px;padding:0 14px}
 .zooms{display:flex;gap:6px;justify-content:center;margin-top:8px}
 .zooms button{min-width:56px;min-height:40px;font-size:15px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
 .zooms button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -290,7 +300,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-23c</span>
+        <span class="hint" style="align-self:center">版本 2026-12-23d</span>
       </div>
     </aside>
   </section>
@@ -393,6 +403,33 @@ function cnt(p){
   return c;
 }
 const tot = p => { const c = cnt(p); return c.g + c.s; };
+function sampleText(p){ const v = (server.samples || {})[key(p)]; return typeof v === 'string' ? v : (v ? '已撿 6 件' : ''); }
+// 大貨樣一定要連線登記：後台同一品項只收第一個人，第二個人會被告知已有人撿，避免重複撿
+let claiming = '', unsampleArm = '', unsampleTimer = 0;
+async function claimSample(p, v){
+  if (claiming) return;
+  if (!S.who) { msg('請先在上方輸入點貨人名字。', 'err'); return; }
+  claiming = key(p); render();
+  try {
+    const j = await api({action:'sample', sample:{id:uid(), brand:p.brand, i:p.i, v, who:S.who}});
+    if (j.state) { server = j.state; LS('server', server); }
+    if (!v) msg(`已取消「${p.n}」的大貨樣登記。`, 'info');
+    else if (j.taken) { beep(false); msg(`${p.n}：大貨樣已經有人登記（${j.taken}），不用再撿。`, 'info'); }
+    else { beep(true); msg(`已登記由你撿「${p.n}」的大貨樣：請從大貨撿 6 件，另外裝箱標示「大貨樣」${p.sn ? '；另外' + p.sn : ''}。`, 'ok'); }
+  } catch(e) {
+    beep(false);
+    msg(e.message === 'PIN' ? '密碼錯誤，請重新設定連線。' : '目前連不上後台，無法登記大貨樣（要連線才能避免兩人重複撿）。請連上網路再按一次。', 'err');
+  } finally { claiming = ''; render(); }
+}
+function sampleBox(p){
+  if (!p.eq) return '';
+  const note = p.sn ? `<b class="snote">另外：${esc(p.sn)}</b>` : '';
+  if (sampled(p)) return `<div class="sample done"><span>${esc(sampleText(p))}${note}</span><button type="button" data-unsample="${esc(key(p))}">${unsampleArm === key(p) ? '確定取消？' : '取消登記'}</button></div>`;
+  if (status(p)[0] !== 'ok') return `<div class="sample wait"><span>點齊後才撿大貨樣（目前 ${tot(p)} / ${p.eq} 件）</span></div>`;
+  // 這箱還在掃（這項在目前這箱裡）：等按「這箱點完」收尾時再登記，避免邊點邊撿
+  if (S.mode === 'recv' && S.box[key(p)] && !S.flow) return `<div class="sample wait"><span>這項已點齊。這箱掃完按「這箱點完」，收尾時再登記撿大貨樣${note}</span></div>`;
+  return `<div class="sample call"><span>這項已點齊，需要撿 6 件大貨樣${note}</span><button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button></div>`;
+}
 function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand + '|' + s.i === k).pop(); return q ? q.v : !!(server.samples || {})[k]; }
 function defInfo(p){
   const k = key(p), o = Object.assign({n:0, q:0, r:[], pq:0}, (server.defects || {})[k] || {});
@@ -438,9 +475,11 @@ function practiceApi(body){
   if (body.show) { const d = body.show, k = d.brand + '|' + d.i, o = st.shows[k] || {g:0, s:0, d:0, c:0, list:[]}; if (!o.list.some(x => x.id === d.id)) { o[d.src] += d.qty; o.list.push({id:d.id, at:d.at.slice(0, 16), src:d.src, q:d.qty, who:d.who, place:d.place}); o.list = o.list.slice(-8); } st.shows[k] = o; }
   if (body.cancel) { Object.values(st.shows).forEach(o => { const it = o.list.find(x => x.id === body.cancel.id); if (it) { o[it.src] = Math.max(0, o[it.src] - it.q); o.list = o.list.filter(x => x !== it); } }); }
   const z = n => String(n).padStart(2, '0'), now = new Date();
+  let taken = '';
+  if (body.action === 'sample') { const d = body.sample, k = d.brand + '|' + d.i; if (d.v) { if (st.samples[k]) taken = typeof st.samples[k] === 'string' ? st.samples[k] : '已撿 6 件'; else st.samples[k] = '已撿 6 件（' + d.who + ' ' + z(now.getMonth() + 1) + '/' + z(now.getDate()) + ' ' + z(now.getHours()) + ':' + z(now.getMinutes()) + '）'; } else delete st.samples[k]; }
   st.at = z(now.getHours()) + ':' + z(now.getMinutes()) + ':' + z(now.getSeconds());
   LS('pserver', st);
-  return {ok:true, acked, state:st};
+  return Object.assign({ok:true, acked, state:st}, taken ? {taken} : {});
 }
 async function api(body){
   if (PRACTICE && body.action !== 'init') return practiceApi(body);
@@ -559,7 +598,7 @@ function find(q, fromKeyboard){
       const callSample = s[0] === 'ok' && before !== 'ok' && !sampled(p);
       render(true, callSample);
       if (!p.eq) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
-      else if (callSample) { beep(true); msg(`${p.n} 數量相符！請從大貨撿 6 件大貨樣${p.sn ? '，另外' + p.sn : ''}，撿好按「已撿 6 件」。`, 'ok'); }
+      else if (callSample) { beep(true); msg(`${p.n} 已全部點齊！這箱掃完按「這箱點完」，收尾時再登記撿大貨樣。`, 'ok'); }
       else { beep(s[0] !== 'bad'); msg(`${p.n} ${TN[S.type]} +1　累計 ${tot(p)} / ${p.eq}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
       return;
     }
@@ -637,10 +676,17 @@ function boxFlow(){
     <div class="photos" id="bphotos">${FP.map((src, k) => `<div class="ph"><img src="${src}" alt="外箱照片 ${k + 1}"><button type="button" data-brm="${k}" aria-label="刪除外箱照片 ${k + 1}">✕</button></div>`).join('')}${FP.length < 3 ? `<label class="addph" tabindex="0" role="button" id="baddl">＋<span>拍外箱</span><input type="file" id="bfile" accept="image/*" capture="environment"></label>` : ''}</div>
     <p class="err" id="berr" role="alert"></p>
     <div class="dbtns"><button type="button" class="go" id="boxup">上傳外箱照片，完成這箱</button><button type="button" id="boxback">回上一步看箱號</button></div></div>`;
+  const need = sampleNeed(f), left = need.filter(p => !sampled(p)).length;
+  const sam = need.length ? `<div class="fsam"><b>這箱點完後，下面的品項已全部點齊，要撿 6 件大貨樣</b>
+    <ul>${need.map(p => `<li><span>${esc(p.n)}${p.sn ? `<small>另外：${esc(p.sn)}</small>` : ''}</span>${sampled(p) ? `<em>✓ ${esc(sampleText(p))}</em>` : `<button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button>`}</li>`).join('')}</ul>
+    <p class="hint">按「我來撿」會先登記你的名字，別的手機就不會再提醒同一項。已經有人登記的，會顯示是誰撿的。</p></div>` : '';
   return `<div class="flow ok" role="alert">${stepBar(4)}<b class="fok">第 ${f.local} 箱（箱號 ${esc(f.no)}）已完成</b>
-    <p class="fcont">箱紀錄、外箱照片和外箱單 PDF 會自動上傳到後台。</p>
+    <p class="fcont">箱紀錄、外箱照片和外箱單 PDF 會自動上傳到後台。</p>${sam}
+    ${left && f.skipArm ? `<p class="fnote">還有 ${left} 項大貨樣沒有登記。再按一次就先略過，之後可以在商品卡片上登記。</p>` : ''}
     <div class="dbtns"><button type="button" class="go" id="nextbox">繼續清點下一箱</button><button type="button" id="endcount">結束本次清點</button></div></div>`;
 }
+// 這箱裡有哪些品項已經全部點齊（要撿大貨樣）
+function sampleNeed(f){ return (f.items || []).map(x => byKey[S.brand + '|' + x.i]).filter(p => p && p.eq && status(p)[0] === 'ok'); }
 function endCard(){
   const up = id => Q.boxups.some(x => x.id === id);
   return `<div class="flow end"><b>本次清點已結束：共 ${S.done.length} 箱</b>
@@ -679,7 +725,7 @@ function viewRecv(p, bump, callSample){
     <div class="nums"><div><span>大貨</span><strong>${c.g}</strong></div><div><span>備品</span><strong>${c.s}</strong></div><div class="dn"><span>其中瑕疵</span><strong>${di.q}</strong></div></div>
     ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}</div>` : ''}
     <div style="margin-top:14px">${typeBtns()}</div>
-    ${p.eq ? `<div class="sample ${sampled(p) ? 'done' : ''} ${callSample ? 'call' : ''}"><span>${sampled(p) ? '大貨樣 6 件已撿' : '這項點完後，從大貨撿 6 件另外裝箱標示「大貨樣」'}${p.sn ? `<b class="snote">另外：${esc(p.sn)}</b>` : ''}</span><button type="button" id="samplebtn">${sampled(p) ? '取消' : '已撿 6 件'}</button></div>` : ''}
+    ${sampleBox(p)}
     <details class="more" ${S.moreOpen ? 'open' : ''}><summary>數量不對？在這裡修正</summary>
       <div class="morebox">
         <p class="hint" style="margin:0">直接把數字改成實際件數，或按 −／＋ 調整。</p>
@@ -698,7 +744,7 @@ function viewLook(p){
     <div class="meta">${p.l ? `<span class="tag">${esc(p.l)}</span>` : '<span>不限購</span>'}</div>
     <dl class="info"><dt>售價</dt><dd>${esc(p.p)}</dd><dt>國際條碼</dt><dd>${esc(p.b || '無條碼')}</dd><dt>產品編號</dt><dd>${esc(p.c)}</dd>
     <dt>外箱標示</dt><dd>${esc(p.box || '本批未到貨')}</dd><dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
-    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? '已撿 6 件' : (p.eq ? '尚未撿' : '—')}</dd>
+    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd><dt>大貨樣</dt><dd>${sampled(p) ? esc(sampleText(p)) : (p.eq ? (status(p)[0] === 'ok' ? '已點齊，尚未登記撿取' : '尚未點齊') : '—')}</dd>
     <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) : '無'}</dd>
     <dt>展示品</dt><dd>${si.n ? ['g','s','d','c'].filter(t => si[t]).map(t => SRC[t] + ' ' + si[t]).join('・') + ' 件' : '尚未登記'}</dd></dl>
     <div class="postbox"><button type="button" class="bshow" id="showbtn">展示品登記</button>
@@ -908,7 +954,13 @@ document.addEventListener('click', e => {
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
   const t = e.target.closest('[data-t]'); if (t) { S.type = t.dataset.t; saveUI(); render(); msg('之後每掃一次記為「' + TN[S.type] + '」', 'info'); focusScan(); return; }
   const p = byKey[S.cur];
-  if (e.target.id === 'samplebtn' && p) { Q.samples.push({id:uid(), brand:p.brand, i:p.i, v:!sampled(p), who:S.who}); saveQ(); render(); }
+  const cl = e.target.closest('[data-claim]'); if (cl && byKey[cl.dataset.claim]) claimSample(byKey[cl.dataset.claim], true);
+  const un = e.target.closest('[data-unsample]');
+  if (un && byKey[un.dataset.unsample]) {
+    const k = un.dataset.unsample;
+    if (unsampleArm !== k) { unsampleArm = k; clearTimeout(unsampleTimer); unsampleTimer = setTimeout(() => { unsampleArm = ''; render(); }, 4000); render(); }
+    else { unsampleArm = ''; clearTimeout(unsampleTimer); claimSample(byKey[k], false); }
+  }
   const a = e.target.closest('[data-adj]');
   if (a && p) {
     const ty = a.dataset.adj, n = +a.dataset.n;
@@ -987,12 +1039,15 @@ $('fsheet').addEventListener('click', e => {
   if (id === 'nowrote' && S.flow && S.flow.no) { S.flow.step = 'photo'; saveUI(); render(); }
   if (id === 'boxback' && S.flow) { S.flow.step = 'number'; saveUI(); render(); }
   if (id === 'boxup') boxUpload();
+  const cl = e.target.closest('[data-claim]'); if (cl && byKey[cl.dataset.claim]) claimSample(byKey[cl.dataset.claim], true);
   if (id === 'nextbox') finishBox(false);
   if (id === 'endcount') finishBox(true);
   const brm = e.target.closest('[data-brm]'); if (brm) { FP.splice(+brm.dataset.brm, 1); render(); }
 });
 function finishBox(end){
   const f = S.flow; if (!f || f.step !== 'done') return;
+  const left = sampleNeed(f).filter(p => !sampled(p)).length;
+  if (left && !f.skipArm) { f.skipArm = true; saveUI(); render(); return; }   // 還有大貨樣沒登記：先提醒一次
   const was = S.type;
   S.flow = null; S.boxNo++; S.box = {}; S.boxT = {}; S.type = 'g'; S.ended = !!end; saveUI(); render();
   msg(end ? `本次清點已結束，共 ${S.done.length} 箱。` : `開始第 ${S.boxNo} 箱，拆箱後直接掃。${was !== 'g' ? '已自動切回大貨模式。' : ''}`, 'info');
