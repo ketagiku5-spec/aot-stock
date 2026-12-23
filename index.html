@@ -111,6 +111,33 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
 .qty{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .qty input{width:100px;min-height:48px;font-size:22px;font-weight:900;text-align:center;border:2px solid var(--ink);border-radius:12px}
 .go{background:var(--red);border-color:var(--red);color:#fff}
+.flow{border:2px solid var(--ink);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:var(--bg)}
+#fbody{padding:0;background:transparent}
+#fbody .flow{margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){#fbody .flow{border-radius:18px}}
+.flow.bad{border-color:var(--red);background:var(--redbg)}
+.flow.ok{border-color:#1d7a3a;background:#eaf6ee}
+.flow > b{display:block;font-size:18px;color:var(--red)}
+.flow > b.fok{color:#1d7a3a}
+.flow.end > b{color:var(--ink)}
+.flow .fcont,.flow .fnote{margin:6px 0 0;color:var(--ink);font-size:15px}
+.flow .fnote{font-weight:700;color:var(--red)}
+.flow .flbl{margin:12px 0 0;font-size:14px;color:var(--soft);font-weight:700}
+.bigno{font-size:56px;font-weight:900;letter-spacing:2px;line-height:1.1;margin:2px 0 4px;color:var(--ink)}
+.fbig{font-size:19px;font-weight:900;margin:4px 0 0;color:var(--ink)}
+.fload{font-size:18px;font-weight:700;margin:8px 0}
+.fsteps{display:flex;gap:4px;list-style:none;margin:0 0 12px;padding:0;font-size:13px;font-weight:700;color:var(--soft)}
+.fsteps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.fsteps i{font-style:normal;width:28px;height:28px;border-radius:99px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.fsteps li.ok{color:#1d7a3a}.fsteps li.ok i{background:#1d7a3a;border-color:#1d7a3a;color:#fff}
+.fsteps li.now{color:var(--ink)}.fsteps li.now i{border-color:var(--ink);background:var(--ink);color:#fff}
+.flow .photos{margin-top:10px}
+.donelist{list-style:none;margin:8px 0 0;padding:0;font-size:15px}
+.donelist li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.donelist .wait{color:var(--warn);font-weight:700;white-space:nowrap}.donelist .okc{color:#1d7a3a;font-weight:700;white-space:nowrap}
+.dbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.dbtns button{flex:1 1 220px;min-height:52px;font-size:16px}
+.dbtns button:not(.go){background:var(--bg);border:2px solid var(--ink);color:var(--ink)}
 .boxlist{background:var(--panel);border-radius:14px;padding:12px 16px;margin-top:14px}
 .boxlist h3{font-size:16px;font-weight:900}
 .boxlist ul{margin:6px 0 0;padding:0;list-style:none;font-size:15px}
@@ -259,7 +286,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-22c</span>
+        <span class="hint" style="align-self:center">版本 2026-12-22e</span>
       </div>
     </aside>
   </section>
@@ -314,6 +341,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
     <button type="button" class="go send" id="ssend">送出展示品登記</button>
   </div>
 </div>
+<div class="sheet" id="fsheet" hidden role="dialog" aria-modal="true" aria-label="這箱收尾步驟"><div class="sheetin" id="fbody"></div></div>
 <div class="flash" id="flash" aria-hidden="true"></div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -332,12 +360,15 @@ const NS = PRACTICE ? 'stockp.' : 'stock.';
 const LS = (k, v) => { const name = (k === 'cfg' || k === 'products' ? 'stock.' : NS) + k; try { if (v === undefined) return JSON.parse(localStorage.getItem(name)); localStorage.setItem(name, JSON.stringify(v)); return true; } catch(e) { return v === undefined ? null : false; } };
 
 let cfg = LS('cfg') || {};
-let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, hist:[]}, LS('ui') || {});
+let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, boxT:{}, flow:null, done:[], ended:false, hist:[]}, LS('ui') || {});
+if (!S.boxT) S.boxT = {};
+if (!S.done) S.done = [];
+delete S.pendBox;
 if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
 if (!S.hist) S.hist = [];
 if (S.type !== 'g' && S.type !== 's') S.type = 'g';
 S.hist = S.hist.filter(h => h.t === 'g' || h.t === 's');
-let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], failed:[]}, LS('queue') || {});
+let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], boxups:[], failed:[]}, LS('queue') || {});
 let P = [], byKey = {}, byB = {};
 let server = {totals:{}, samples:{}, defects:{}, shows:{}};
 const saveUI = () => LS('ui', S);
@@ -345,8 +376,8 @@ function saveQ(){ if (!LS('queue', Q)) msg('這台裝置的暫存空間已滿，
 const key = p => p.brand + '|' + p.i;
 const uid = () => S.dev + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length;
-const anySheet = () => !$('sheet').hidden || !$('ssheet').hidden;
+const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length + Q.boxups.length;
+const anySheet = () => !$('sheet').hidden || !$('ssheet').hidden || !$('fsheet').hidden;
 
 function cnt(p){
   // 點收數量只有大貨、備品兩類；瑕疵品算在大貨裡，瑕疵件數另外看瑕疵紀錄（defInfo）
@@ -395,6 +426,8 @@ function practiceApi(body){
   (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
   (body.boxes || []).forEach(b => acked.push(b.id));
   if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[], pq:0}; o.n++; o.q += d.qty; if (d.stage === 'post') o.pq = (o.pq || 0) + d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
+  if (body.action === 'boxno') { const c = (LS('pboxseq') || 0) + 1; LS('pboxseq', c); return {ok:true, no:'練-' + String(c).padStart(3, '0')}; }
+  if (body.box) { const d = body.box; lg.boxes.push({at:d.at, brand:d.brand, who:d.who, no:d.no, total:d.total, content:d.content, result:d.result, ph:(d.photos || []).length}); if (lg.boxes.length > 5000) lg.boxes = lg.boxes.slice(-5000); LS('plog', lg); }
   if (body.show) { const d = body.show, k = d.brand + '|' + d.i, o = st.shows[k] || {g:0, s:0, d:0, c:0, list:[]}; if (!o.list.some(x => x.id === d.id)) { o[d.src] += d.qty; o.list.push({id:d.id, at:d.at.slice(0, 16), src:d.src, q:d.qty, who:d.who, place:d.place}); o.list = o.list.slice(-8); } st.shows[k] = o; }
   if (body.cancel) { Object.values(st.shows).forEach(o => { const it = o.list.find(x => x.id === body.cancel.id); if (it) { o[it.src] = Math.max(0, o[it.src] - it.q); o.list = o.list.filter(x => x !== it); } }); }
   const z = n => String(n).padStart(2, '0'), now = new Date();
@@ -421,6 +454,7 @@ const rejected = e => e.server && e.message !== 'PIN' && !/鎖|lock|忙|逾時|t
 function reject(kind, item, e){
   Q.failed.push({kind, at:stamp(), err:e.message, name:(byKey[item.brand + '|' + item.i] || {}).n || '', id:item.id || item.op});
   if (Q.failed.length > 30) Q.failed = Q.failed.slice(-30);
+  if (kind === '外箱紀錄') Q.failed[Q.failed.length - 1].name = '箱號 ' + item.no;
   saveQ();
   msg(`有一筆${kind}被後台退回：${(byKey[item.brand + '|' + item.i] || {}).n || ''}（${e.message}）。請重新登記一次。`, 'err');
 }
@@ -438,9 +472,9 @@ async function tick(){
       const ack = new Set(j.acked);
       Q.ops = Q.ops.filter(o => !ack.has(o.id)); Q.boxes = Q.boxes.filter(b => !ack.has(b.id)); Q.samples = Q.samples.filter(s => !ack.has(s.id));
       saveQ();
-    } else if (Q.defects.length || Q.shows.length || Q.cancels.length) {
+    } else if (Q.boxups.length || Q.defects.length || Q.shows.length || Q.cancels.length) {
       // 有照片的資料一次送一筆
-      const [list, action, field, kind] = Q.defects.length ? ['defects', 'defect', 'defect', '瑕疵登記'] : Q.shows.length ? ['shows', 'show', 'show', '展示品登記'] : ['cancels', 'showcancel', 'cancel', '展示品作廢'];
+      const [list, action, field, kind] = Q.boxups.length ? ['boxups', 'box', 'box', '外箱紀錄'] : Q.defects.length ? ['defects', 'defect', 'defect', '瑕疵登記'] : Q.shows.length ? ['shows', 'show', 'show', '展示品登記'] : ['cancels', 'showcancel', 'cancel', '展示品作廢'];
       const d = Q[list][0], idOf = x => x.id + '|' + (x.op || '');
       sending = d.id;
       try { j = await api({action, [field]:d}); }
@@ -492,6 +526,8 @@ function add(p, n, type, noHist){
   Q.ops.push({id:uid(), brand:p.brand, i:p.i, t:type, q:n, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp()});
   saveQ();
   const k = key(p); S.box[k] = Math.max(0, (S.box[k] || 0) + n); if (!S.box[k]) delete S.box[k];
+  // 這箱每個品項大貨、備品各掃了幾件（重清點時用來扣回去）
+  const bt = S.boxT[k] || (S.boxT[k] = {g:0, s:0}); bt[type] = Math.max(0, (bt[type] || 0) + n); if (!bt.g && !bt.s) delete S.boxT[k];
   if (!noHist) { S.hist.push({k, t:type, q:n}); if (S.hist.length > 300) S.hist.shift(); }
   S.cur = k; S.lastAdd = {k, t:type}; saveUI();
   return true;
@@ -508,6 +544,8 @@ function find(q, fromKeyboard){
     if (!p) { beep(false); msg('查無此條碼：' + q + '。這不是' + S.brand + '的商品，請放旁邊另外處理。', 'err'); return; }
     if (p.brand !== S.brand) { beep(false); msg(p.n + ' 是「' + p.brand + '」的商品，請先切換品牌。', 'err'); return; }
     if (S.mode === 'recv') {
+      if (S.flow) { beep(false); msg(flowWait(), 'err'); window.scrollTo({top:0, behavior:'smooth'}); return; }
+      if (S.ended) { S.ended = false; S.done = []; saveUI(); }
       if (!S.who) { beep(false); msg('請先在上方輸入點貨人名字，再開始掃。', 'err'); stopCam(); $('who').focus(); return; }
       const before = status(p)[0];
       add(p, 1); const s = status(p);
@@ -555,10 +593,72 @@ function boxList(){
   if (!ks.length) return '';
   return `<div class="boxlist"><h3>這一箱（第 ${S.boxNo} 箱）內容</h3><ul>${ks.map(k => `<li><span>${esc(byKey[k]?.n || k)}</span><b>${S.box[k]}</b></li>`).join('')}</ul></div>`;
 }
+// ---------------- 一箱收尾的步驟（防呆）：比對數量 → 寫上箱號 → 拍外箱照 → 完成
+const FSTEPS = ['比對數量', '寫上箱號', '拍外箱照', '完成'];
+let FP = [];   // 外箱照片（只放記憶體，不存本機）
+function flowWait(){
+  const f = S.flow; if (!f) return '';
+  const what = {decide:'先在紅框裡選「重清點此箱數量」或「已確認不重新清點」', number:'先把箱號寫在外箱，按「已寫好箱號」', photo:'先拍外箱照片並按「上傳外箱照片」', done:'先選「繼續清點下一箱」或「結束本次清點」'}[f.step];
+  return `第 ${f.local} 箱還沒收尾：請${what}，再繼續掃。`;
+}
+function stepBar(cur){
+  return `<ol class="fsteps">${FSTEPS.map((t, k) => `<li class="${k < cur ? 'ok' : k === cur ? 'now' : ''}"><i>${k < cur ? '✓' : k + 1}</i>${t}</li>`).join('')}</ol>`;
+}
+function boxFlow(){
+  const f = S.flow;
+  if (!f) return '';
+  const head = f.kind === 'ok' ? `<b class="fok">已確認數量相符：第 ${f.local} 箱共 ${f.n} 件</b>` : `<b>第 ${f.local} 箱件數不符：${esc(f.why)}</b>`;
+  const list = `<p class="fcont">這箱掃到：${esc(f.content)}（共 ${f.n} 件）</p>`;
+  if (f.step === 'decide') return `<div class="flow bad" role="alert">${stepBar(0)}${head}${list}
+    <div class="dbtns"><button type="button" class="go" id="recount">重清點此箱數量</button><button type="button" id="boxok">已確認不重新清點，並在外箱備註</button></div>
+    <p class="hint">按「重清點」會把這箱剛掃的 ${f.n} 件全部扣回，請從第一件重新掃。按「已確認」會照掃到的數量收尾，接著寫箱號、拍外箱照。</p></div>`;
+  if (f.step === 'number') {
+    const no = f.no ? `<div class="bigno">${esc(f.no)}</div>${f.temp ? '<p class="hint">目前連不上後台，這是暫時箱號；外箱照樣寫這個號碼，後台會記下來。</p>' : ''}`
+      : f.err ? `<p class="err">取不到箱號：${esc(f.err)}</p><div class="dbtns"><button type="button" class="go" id="noretry">再試一次</button><button type="button" id="notemp">連不上，用暫時箱號</button></div>`
+      : `<p class="fload">向後台取得箱號中…</p>`;
+    return `<div class="flow ${f.kind}" role="alert">${stepBar(1)}${head}${f.kind === 'bad' ? '<p class="fnote">已確認不重新清點：請在外箱註記實際件數 ' + f.n + ' 件。</p>' : ''}
+      <p class="flbl">後台編列的箱號</p>${no}
+      ${f.no ? `<p class="fbig">請將箱號寫於外箱明顯處</p><div class="dbtns"><button type="button" class="go" id="nowrote">已寫好箱號，下一步：拍外箱照片</button></div>` : ''}${list}</div>`;
+  }
+  if (f.step === 'photo') return `<div class="flow ${f.kind}" role="alert">${stepBar(2)}<b>箱號 ${esc(f.no)}：拍外箱照片</b>
+    <p class="fcont">請拍到外箱上寫的箱號${f.kind === 'bad' ? '和件數註記' : ''}。至少 1 張、最多 3 張。</p>
+    <div class="photos" id="bphotos">${FP.map((src, k) => `<div class="ph"><img src="${src}" alt="外箱照片 ${k + 1}"><button type="button" data-brm="${k}" aria-label="刪除外箱照片 ${k + 1}">✕</button></div>`).join('')}${FP.length < 3 ? `<label class="addph" tabindex="0" role="button" id="baddl">＋<span>拍外箱</span><input type="file" id="bfile" accept="image/*" capture="environment"></label>` : ''}</div>
+    <p class="err" id="berr" role="alert"></p>
+    <div class="dbtns"><button type="button" class="go" id="boxup">上傳外箱照片，完成這箱</button><button type="button" id="boxback">回上一步看箱號</button></div></div>`;
+  return `<div class="flow ok" role="alert">${stepBar(4)}<b class="fok">第 ${f.local} 箱（箱號 ${esc(f.no)}）已完成</b>
+    <p class="fcont">箱紀錄、外箱照片和外箱單 PDF 會自動上傳到後台。</p>
+    <div class="dbtns"><button type="button" class="go" id="nextbox">繼續清點下一箱</button><button type="button" id="endcount">結束本次清點</button></div></div>`;
+}
+function endCard(){
+  const up = id => Q.boxups.some(x => x.id === id);
+  return `<div class="flow end"><b>本次清點已結束：共 ${S.done.length} 箱</b>
+    <ul class="donelist">${S.done.map(d => `<li><span>箱號 <b>${esc(d.no)}</b>・${d.n} 件・${d.kind === 'ok' ? '相符' : '不符（已註記）'}</span><span class="${up(d.id) ? 'wait' : 'okc'}">${up(d.id) ? '上傳中' : '✓ 已上傳'}</span></li>`).join('')}</ul>
+    <p class="hint">請等右上角顯示「已同步」再關網頁，然後請督導簽核。要再點新的一批，直接掃商品或按下面按鈕。</p>
+    <div class="dbtns"><button type="button" class="go" id="newcount">開始新的清點</button></div></div>`;
+}
+async function getNo(){
+  const f = S.flow; if (!f || f.no) return;
+  f.err = ''; saveUI(); render();
+  try {
+    const j = await api({action:'boxno', rid:f.rid, brand:S.brand});
+    if (S.flow !== f) return;
+    f.no = j.no; saveUI(); render(); beep(true);
+  } catch(e) {
+    if (S.flow !== f) return;
+    f.err = e.message === 'PIN' ? '密碼錯誤，請重新設定' : (e.server ? e.message : '網路連不上'); saveUI(); render(); beep(false);
+  }
+}
+function startFlow(kind, chk, n, content){
+  FP = [];
+  S.flow = {step:kind === 'ok' ? 'number' : 'decide', kind, local:S.boxNo, n, why:chk[1], res:chk[0], content, rid:uid(),
+    items:Object.keys(S.boxT).map(k => ({i:byKey[k]?.i, g:S.boxT[k].g || 0, s:S.boxT[k].s || 0})).filter(x => x.i)};
+  saveUI(); render(); window.scrollTo({top:0, behavior:'smooth'});
+  if (kind === 'ok') getNo();
+}
 function viewRecv(p, bump, callSample){
-  if (!p) return `<div class="card">${typeBtns()}<div class="empty" style="margin-top:12px"><b>拆箱後開始掃</b>掃到第一件商品，這裡就會出現累計數量</div>${boxList()}</div>`;
+  if (!p) return `${S.ended ? endCard() : ''}<div class="card">${typeBtns()}<div class="empty" style="margin-top:12px"><b>拆箱後開始掃</b>掃到第一件商品，這裡就會出現累計數量</div>${boxList()}</div>`;
   const c = cnt(p), t = tot(p), st = status(p), max = Math.max(p.eq, t, 1), lt = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type, di = defInfo(p);
-  return `<div class="card">
+  return `${S.ended ? endCard() : ''}<div class="card">
     <div class="pname">${esc(p.n)}</div>
     <div class="meta"><span>條碼 <b>${esc(p.b || '無條碼')}</b></span><span>外箱 <b>${esc(p.box || '—')}</b></span>${p.l ? `<span class="tag">${esc(p.l)}</span>` : ''}</div>
     <div class="count ${bump ? 'bump' : ''}"><strong>${t}</strong><span>/ 櫃單 ${p.eq || '—'} 件</span></div>
@@ -606,6 +706,9 @@ function render(bump, callSample){
   mb.hidden = !has || S.mode !== 'recv' || S.type === 'g';
   mb.className = 'modebar ' + S.type; mb.textContent = `模式：${TN[S.type]}（每掃一件記為${TN[S.type]}）`;
   syncBadge();
+  const fs = $('fsheet'), showF = !!S.flow && S.mode === 'recv' && byKey && S.brand;
+  if (showF) { const top = fs.hidden ? 0 : $('fbody').scrollTop; $('fbody').innerHTML = boxFlow(); fs.hidden = false; $('fbody').scrollTop = top; try { scanner && scanner.pause(true); } catch(e) {} }
+  else if (!fs.hidden) { fs.hidden = true; try { scanner && scanner.resume(); } catch(e) {} }
   const fb = $('failbox'); fb.hidden = !Q.failed.length;
   if (Q.failed.length) fb.innerHTML = `<b>有 ${Q.failed.length} 筆資料被後台退回，沒有存進後台，請重新登記：</b><ul>${Q.failed.map(f => `<li>${esc(f.at.slice(5, 16))} ${esc(f.kind)}・${esc(f.name)}（${esc(f.err)}）</li>`).join('')}</ul><button type="button" id="failok">已重新登記，清除這個提醒</button>`;
   if (!has) return;
@@ -772,16 +875,18 @@ $('q').addEventListener('input', () => render());
 $('sort').addEventListener('change', e => { S.sort = e.target.value; saveUI(); render(); });
 $('bdefect').addEventListener('click', () => openDefect('recv'));
 $('bclose').addEventListener('click', () => {
+  if (S.flow) { msg(flowWait(), 'err'); window.scrollTo({top:0, behavior:'smooth'}); return; }
   const n = Object.values(S.box).reduce((a, q) => a + q, 0);
   if (!n) { msg('這箱還沒有掃到任何商品。', 'info'); return; }
   const chk = boxCheck(S.box);
-  Q.boxes.push({id:uid(), brand:S.brand, who:S.who, dev:S.dev, no:S.dev + '-' + S.boxNo, total:n, at:stamp(),
-    content:Object.keys(S.box).map(k => byKey[k].n + ' ' + S.box[k]).join('、'), result:chk[0] + '：' + chk[1]});
-  saveQ();
-  const was = S.type;
-  S.boxNo++; S.box = {}; S.type = 'g'; saveUI(); render();
-  msg(`第 ${S.boxNo - 1} 箱點完，共 ${n} 件。${chk[1]}${chk[0] === '不符' ? '。請再點一次這箱，仍不符請在箱上註記並回報。' : ''}${was !== 'g' ? ' 已自動切回大貨模式。' : ''}`, chk[0] === '不符' ? 'err' : 'ok');
-  beep(chk[0] !== '不符');
+  const content = Object.keys(S.box).map(k => byKey[k].n + ' ' + S.box[k]).join('、');
+  if (chk[0] === '不符') {
+    startFlow('bad', chk, n, content); beep(false);
+    msg(`第 ${S.boxNo} 箱件數不符：${chk[1]}。請在紅框裡選擇要重新清點，或確認不重新清點。`, 'err');
+    return;
+  }
+  startFlow('ok', chk, n, content); beep(true);
+  msg(`第 ${S.boxNo} 箱點完，共 ${n} 件，${chk[0] === '符合' ? '數量相符' : chk[1]}。請照綠框的步驟收尾。`, 'ok');
   $('scan').focus();
 });
 document.addEventListener('click', e => {
@@ -795,11 +900,13 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-adj]');
   if (a && p) {
     const ty = a.dataset.adj, n = +a.dataset.n;
+    if (S.flow) { msg(flowWait(), 'err'); return; }
     if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
     if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　目前大貨 ${cnt(p).g}・備品 ${cnt(p).s}`, 'info'); }
     else msg(TN[ty] + ' 已經是 0，不能再減。', 'err');
   }
   if (e.target.id === 'undo') undo();
+  if (e.target.id === 'newcount') { S.ended = false; S.done = []; saveUI(); render(); $('scan').focus(); }
   if (e.target.id === 'postdefect') openDefect('post');
   if (e.target.id === 'showbtn') openShow();
   if (e.target.id === 'failok') { Q.failed = []; saveQ(); render(); }
@@ -812,14 +919,74 @@ function setCount(inp){
   const v = parseInt(raw, 10);
   if (raw === '' || isNaN(v) || v < 0 || v > 9999) { inp.value = have; msg('請輸入 0 到 9999 的件數', 'err'); return; }
   if (v === have) return;
+  if (S.flow) { inp.value = have; msg(flowWait(), 'err'); return; }
   if (!S.who) { inp.value = have; msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
   add(p, v - have, t);
   render(true);
   msg(`${p.n} ${TN[t]}改成 ${v} 件（${v > have ? '+' : '−'}${Math.abs(v - have)}）　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info');
 }
 document.addEventListener('change', e => { if (e.target.classList?.contains('adjin')) setCount(e.target); });
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'bfile') return;
+  const f = e.target.files[0]; if (!f) return;
+  try { FP.push(await shrink(f)); render(); } catch(err) { const b = $('berr'); if (b) b.textContent = '照片讀取失敗，請再拍一次。'; }
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'baddl' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('bfile').click(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('adjin')) { e.preventDefault(); e.target.blur(); } });
+// 重清點：把這箱掃到的大貨、備品全部扣回（送出負數紀錄），箱號不變，從頭再掃
+function recountBox(){
+  const f = S.flow; if (!f || f.step !== 'decide') return;
+  let back = 0;
+  Object.keys(S.boxT).forEach(k => {
+    const p = byKey[k]; if (!p) return;
+    ['g', 's'].forEach(t => {
+      const q = Math.min(S.boxT[k][t] || 0, cnt(p)[t]);   // 不會扣到變負數
+      if (q > 0) { Q.ops.push({id:uid(), brand:p.brand, i:p.i, t, q:-q, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp()}); back += q; }
+    });
+  });
+  Q.boxes.push({id:uid(), brand:S.brand, who:S.who, dev:S.dev, no:S.dev + '-' + S.boxNo, total:f.n, at:stamp(), content:f.content, result:'重新清點：' + f.why + '（已扣回 ' + back + ' 件）'});
+  saveQ();
+  S.flow = null; S.box = {}; S.boxT = {}; S.hist = []; saveUI(); render();
+  beep(true); msg(`已扣回第 ${f.local} 箱的 ${back} 件，請從第一件重新掃這一箱。`, 'info');
+  $('scan').focus();
+}
+function confirmBox(){
+  const f = S.flow; if (!f || f.step !== 'decide') return;
+  f.step = 'number'; saveUI(); render(); getNo();
+}
+function boxUpload(){
+  const f = S.flow; if (!f || f.step !== 'photo') return;
+  if (!FP.length) { $('berr').textContent = '請至少拍 1 張外箱照片（要拍到箱號）。'; return; }
+  const id = uid();
+  Q.boxups.push({id, brand:S.brand, who:S.who, dev:S.dev, no:f.no, local:S.dev + '-' + f.local, total:f.n, at:stamp(), content:f.content, items:f.items,
+    result:f.kind === 'ok' ? f.res + '：' + f.why : '不符：' + f.why + '（已確認不重新清點，外箱已註記）', photos:FP});
+  saveQ();
+  S.done.push({id, no:f.no, n:f.n, kind:f.kind}); if (S.done.length > 200) S.done = S.done.slice(-200);
+  FP = []; f.step = 'done'; saveUI(); render(); beep(true);
+  msg(`箱號 ${f.no} 完成，照片會自動上傳。`, 'ok');
+}
+$('fsheet').addEventListener('click', e => {
+  const id = e.target.id;
+  if (id === 'recount') recountBox();
+  if (id === 'boxok') confirmBox();
+  if (id === 'noretry') getNo();
+  if (id === 'notemp' && S.flow && !S.flow.no) { S.flow.no = '暫' + S.dev + '-' + S.flow.local; S.flow.temp = true; S.flow.err = ''; saveUI(); render(); }
+  if (id === 'nowrote' && S.flow && S.flow.no) { S.flow.step = 'photo'; saveUI(); render(); }
+  if (id === 'boxback' && S.flow) { S.flow.step = 'number'; saveUI(); render(); }
+  if (id === 'boxup') boxUpload();
+  if (id === 'nextbox') finishBox(false);
+  if (id === 'endcount') finishBox(true);
+  const brm = e.target.closest('[data-brm]'); if (brm) { FP.splice(+brm.dataset.brm, 1); render(); }
+});
+function finishBox(end){
+  const f = S.flow; if (!f || f.step !== 'done') return;
+  const was = S.type;
+  S.flow = null; S.boxNo++; S.box = {}; S.boxT = {}; S.type = 'g'; S.ended = !!end; saveUI(); render();
+  msg(end ? `本次清點已結束，共 ${S.done.length} 箱。` : `開始第 ${S.boxNo} 箱，拆箱後直接掃。${was !== 'g' ? '已自動切回大貨模式。' : ''}`, 'info');
+  if (end) window.scrollTo({top:0, behavior:'smooth'}); else $('scan').focus();
+}
 function undo(){
+  if (S.flow) { msg(flowWait(), 'err'); return; }
   const h = S.hist.pop(); if (!h) { msg('沒有可以復原的動作', 'info'); return; }
   const p = byKey[h.k]; if (!p) return;
   let ok;
@@ -882,6 +1049,7 @@ async function boot(){
     LS('products', j.products); LS('server', j.state); load(j.products, j.state); failing = false;
   } catch(e) { failing = e.message === 'PIN' ? 'PIN' : true; if (!cached) msg('連不上後台：' + e.message + '。請檢查網路，或按「重新設定連線」。', 'err'); }
   render(); $('scan').focus();
+  if (S.flow && S.flow.step === 'number' && !S.flow.no) getNo();   // 取箱號時網頁被關掉：重新取（同一個要求不會拿到兩個號碼）
 }
 function load(prods, st){
   P = prods || []; byKey = {}; byB = {};
@@ -906,7 +1074,7 @@ if (PRACTICE) {
   let parmed = false;
   $('preset').addEventListener('click', e => {
     if (!parmed) { parmed = true; e.target.textContent = '再按一次確認清除'; setTimeout(() => { parmed = false; e.target.textContent = '清除練習資料'; }, 3000); return; }
-    ['pserver','queue','ui','server','plog','signs'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
+    ['pserver','queue','ui','server','plog','signs','pboxseq'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
     location.reload();
   });
 }

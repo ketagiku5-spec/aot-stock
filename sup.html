@@ -166,7 +166,7 @@ function practiceReview(date, brand){
     if (byI[d.i]) item(d.i).def += d.qty;
     return {t:hm(d.at), who:d.who || '', i:d.i, n:byI[d.i] ? byI[d.i].n : '', q:d.qty, r:(d.reasons || []).join('、'), note:d.note || '', ph:d.ph || 0, box:d.box || '', judge:'待判定', stage:d.stage === 'post' ? '點收後發現（不影響大貨數量）' : '點收時'};
   });
-  const dayBoxes = lg.boxes.filter(b => b.brand === brand && dayOf(b.at) === day);
+  const dayBoxes = lg.boxes.filter(b => b.brand === brand && dayOf(b.at) === day && String(b.result || '').indexOf('重新清點') !== 0);
   const badBoxes = dayBoxes.filter(b => String(b.result || '').indexOf('不符') === 0).map(b => ({t:hm(b.at), who:b.who || '', no:b.no, total:b.total, content:b.content, result:b.result}));
   const list = Object.keys(items).map(Number).sort((a, b) => a - b).map(i => {
     const it = items[i], t = (st.totals || {})[brand + '|' + i] || [0, 0], all = (t[0] || 0) + (t[1] || 0);
