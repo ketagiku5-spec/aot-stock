@@ -290,7 +290,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-23b</span>
+        <span class="hint" style="align-self:center">版本 2026-12-23c</span>
       </div>
     </aside>
   </section>
@@ -605,7 +605,7 @@ const FSTEPS = ['比對數量', '寫上箱號', '拍外箱照', '完成'];
 let FP = [];   // 外箱照片（只放記憶體，不存本機）
 function flowWait(){
   const f = S.flow; if (!f) return '';
-  const what = {decide:'先在紅框裡選「重清點此箱數量」或「已確認不重新清點」', number:'先把箱號寫在外箱，按「已寫好箱號」', photo:'先拍外箱照片並按「上傳外箱照片」', done:'先選「繼續清點下一箱」或「結束本次清點」'}[f.step];
+  const what = {decide:f.forced ? '先按「重新清點此箱」，把這箱從第一件重新掃' : '先在紅框裡選「重清點此箱數量」或「已確認不重新清點」', number:'先把箱號寫在外箱，按「已寫好箱號」', photo:'先拍外箱照片並按「上傳外箱照片」', done:'先選「繼續清點下一箱」或「結束本次清點」'}[f.step];
   return `第 ${f.local} 箱還沒收尾：請${what}，再繼續掃。`;
 }
 function stepBar(cur){
@@ -616,9 +616,14 @@ function boxFlow(){
   if (!f) return '';
   const head = f.kind === 'ok' ? `<b class="fok">已確認數量相符：第 ${f.local} 箱共 ${f.n} 件</b>` : `<b>第 ${f.local} 箱件數不符：${esc(f.why)}</b>`;
   const list = `<p class="fcont">這箱掃到：${esc(f.content)}（共 ${f.n} 件）</p>`;
+  if (f.step === 'decide' && f.forced) return `<div class="flow bad" role="alert">${stepBar(0)}${head}${list}
+    <p class="fnote">第一次清點件數不符，請重新清點這一箱。</p>
+    <div class="dbtns"><button type="button" class="go" id="recount">重新清點此箱</button></div>
+    <p class="hint">按下後，這箱剛掃的 ${f.n} 件會全部扣回，請從第一件重新掃，掃完再按一次「這箱點完」。重點後仍然不符，才能選擇「已確認不重新清點，並在外箱備註」。</p></div>`;
   if (f.step === 'decide') return `<div class="flow bad" role="alert">${stepBar(0)}${head}${list}
+    <p class="fnote">這箱已經重新清點過一次，件數仍然不符。</p>
     <div class="dbtns"><button type="button" class="go" id="recount">重清點此箱數量</button><button type="button" id="boxok">已確認不重新清點，並在外箱備註</button></div>
-    <p class="hint">按「重清點」會把這箱剛掃的 ${f.n} 件全部扣回，請從第一件重新掃。按「已確認」會照掃到的數量收尾，接著寫箱號、拍外箱照。</p></div>`;
+    <p class="hint">可以再重點一次；確認件數沒錯，就選「已確認」，照掃到的數量收尾，接著寫箱號、拍外箱照，外箱要註記實際件數。</p></div>`;
   if (f.step === 'number') {
     const no = f.no ? `<div class="bigno">${esc(f.no)}</div>${f.temp ? '<p class="hint">目前連不上後台，這是暫時箱號；外箱照樣寫這個號碼，後台會記下來。</p>' : ''}`
       : f.err ? `<p class="err">取不到箱號：${esc(f.err)}</p><div class="dbtns"><button type="button" class="go" id="noretry">再試一次</button><button type="button" id="notemp">連不上，用暫時箱號</button></div>`
@@ -657,7 +662,7 @@ async function getNo(){
 }
 function startFlow(kind, chk, n, content){
   FP = [];
-  S.flow = {step:kind === 'ok' ? 'number' : 'decide', kind, local:S.boxNo, n, why:chk[1], res:chk[0], content, rid:uid(),
+  S.flow = {step:kind === 'ok' ? 'number' : 'decide', kind, forced:kind === 'bad' && S.retried !== S.boxNo, local:S.boxNo, n, why:chk[1], res:chk[0], content, rid:uid(),
     items:Object.keys(S.boxT).map(k => ({i:byKey[k]?.i, g:S.boxT[k].g || 0, s:S.boxT[k].s || 0})).filter(x => x.i)};
   saveUI(); render(); window.scrollTo({top:0, behavior:'smooth'});
   if (kind === 'ok') getNo();
@@ -889,7 +894,7 @@ $('bclose').addEventListener('click', () => {
   const content = Object.keys(S.box).map(k => byKey[k].n + ' ' + S.box[k]).join('、');
   if (chk[0] === '不符') {
     startFlow('bad', chk, n, content); beep(false);
-    msg(`第 ${S.boxNo} 箱件數不符：${chk[1]}。請在紅框裡選擇要重新清點，或確認不重新清點。`, 'err');
+    msg(S.flow.forced ? `第 ${S.boxNo} 箱件數不符：${chk[1]}。第一次不符要重新清點這一箱。` : `第 ${S.boxNo} 箱重點後仍不符：${chk[1]}。請選擇再重點一次，或確認不重新清點。`, 'err');
     return;
   }
   startFlow('ok', chk, n, content); beep(true);
@@ -951,14 +956,15 @@ function recountBox(){
       if (q > 0) { Q.ops.push({id:uid(), brand:p.brand, i:p.i, t, q:-q, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp()}); back += q; }
     });
   });
-  Q.boxes.push({id:uid(), brand:S.brand, who:S.who, dev:S.dev, no:S.dev + '-' + S.boxNo, total:f.n, at:stamp(), content:f.content, result:'重新清點：' + f.why + '（已扣回 ' + back + ' 件）'});
+  Q.boxes.push({id:uid(), brand:S.brand, who:S.who, dev:S.dev, no:S.dev + '-' + S.boxNo, total:f.n, at:stamp(), content:f.content, result:'重新清點' + (f.forced ? '（第一次不符，強制重點）' : '') + '：' + f.why + '（已扣回 ' + back + ' 件）'});
+  S.retried = S.boxNo;   // 這箱已經重點過，下次再不符才給「已確認」選項
   saveQ();
   S.flow = null; S.box = {}; S.boxT = {}; S.hist = []; saveUI(); render();
   beep(true); msg(`已扣回第 ${f.local} 箱的 ${back} 件，請從第一件重新掃這一箱。`, 'info');
   focusScan();
 }
 function confirmBox(){
-  const f = S.flow; if (!f || f.step !== 'decide') return;
+  const f = S.flow; if (!f || f.step !== 'decide' || f.forced) return;
   f.step = 'number'; saveUI(); render(); getNo();
 }
 function boxUpload(){
