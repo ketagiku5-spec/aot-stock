@@ -170,11 +170,11 @@ function practiceReview(date, brand){
   const badBoxes = dayBoxes.filter(b => String(b.result || '').indexOf('不符') === 0).map(b => ({t:hm(b.at), who:b.who || '', no:b.no, total:b.total, content:b.content, result:b.result}));
   const list = Object.keys(items).map(Number).sort((a, b) => a - b).map(i => {
     const it = items[i], t = (st.totals || {})[brand + '|' + i] || [0, 0], all = (t[0] || 0) + (t[1] || 0);
-    return {i, n:it.n, eq:it.eq, today:it.today, total:[t[0] || 0, t[1] || 0, it.def], all, diff:it.eq ? all - it.eq : all, sample:!!(st.samples || {})[brand + '|' + i], who:it.who, def:it.def};
+    return {i, n:it.n, eq:it.eq, today:it.today, total:[t[0] || 0, t[1] || 0, it.def], all, diff:it.eq ? all - it.eq : all, sample:!!(st.samples || {})[brand + '|' + i], sq:byI[i].sq === undefined ? 6 : byI[i].sq, who:it.who, def:it.def};
   });
   const signs = (pget('stockp.signs') || []).filter(s => s.date === day && s.brand === brand);
   return {date:day, brand, items:list, defects, badBoxes, boxes:dayBoxes.length, scans, who:Object.keys(whoAll),
-    totals:{g:list.reduce((a, x) => a + x.today[0], 0), s:list.reduce((a, x) => a + x.today[1], 0), d:defects.reduce((a, x) => a + x.q, 0), diffItems:list.filter(x => x.diff !== 0).length, unsampled:list.filter(x => x.eq && !x.diff && !x.sample).length},
+    totals:{g:list.reduce((a, x) => a + x.today[0], 0), s:list.reduce((a, x) => a + x.today[1], 0), d:defects.reduce((a, x) => a + x.q, 0), diffItems:list.filter(x => x.diff !== 0).length, unsampled:list.filter(x => x.eq && x.sq !== 0 && !x.diff && !x.sample).length},
     todo:prods.filter(p => p.eq && !(((st.totals || {})[p.brand + '|' + p.i] || [0, 0]).reduce((a, b) => a + b, 0))).length, signs};
 }
 async function practiceCall(body){
@@ -252,7 +252,7 @@ function draw(){
     <div class="its">${rows.map(x => `<div class="it ${x.diff ? 'bad' : ''}">
       <div class="itn"><b>${esc(x.n)}</b><span class="sub">點貨人 ${esc(x.who.join('、') || '—')}${x.def ? `・其中瑕疵 ${x.def} 件` : ''}</span></div>
       <span class="diff ${x.diff ? 'bad' : 'ok'}">${x.diff > 0 ? '多 ' + x.diff : x.diff < 0 ? '少 ' + (-x.diff) : '相符'}</span>
-      <div class="itq"><span>當日 大貨／備品<b>${x.today[0]}／${x.today[1]}</b></span><span>累計實收／櫃單<b>${fmt(x.all)}／${x.eq ? fmt(x.eq) : '—'}</b></span><span>大貨樣<b>${x.sample ? '已撿 6 件' : x.eq && !x.diff ? '<em>未撿</em>' : '—'}</b></span></div>
+      <div class="itq"><span>當日 大貨／備品<b>${x.today[0]}／${x.today[1]}</b></span><span>累計實收／櫃單<b>${fmt(x.all)}／${x.eq ? fmt(x.eq) : '—'}</b></span><span>大貨樣<b>${x.sample ? '已撿 ' + (x.sq || 6) + ' 件' : x.sq === 0 ? '不用撿' : x.eq && !x.diff ? '<em>未撿</em>' : '—'}</b></span></div>
     </div>`).join('') || '<p class="empty">沒有差異品項</p>'}</div>
     <p class="hint">「差異」是這個品項到目前為止的累計實收（大貨＋備品）和櫃單應到數量相比。瑕疵品算在大貨裡，不另外扣。</p>` : '<p class="empty">這一天沒有點貨掃描紀錄。</p>';
 
