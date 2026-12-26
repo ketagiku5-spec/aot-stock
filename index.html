@@ -103,6 +103,32 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .ctab tr.now{background:var(--panel)}
 .bats{margin:8px 0 0;padding:8px 12px;background:var(--panel);border-radius:10px;font-size:13px;color:var(--soft);list-style:none}
 .bats li{margin:2px 0}
+/* 公關品撿貨：紫色，和點貨分開 */
+:root{--pr:#6B3FA0;--prbg:#F1EAFB}
+.subtabs{display:flex;gap:8px;margin:0 0 12px}
+.subtabs button{flex:1;padding:12px 10px;border-radius:12px;border:2px solid var(--line);background:var(--card,#fff);font-size:17px;font-weight:800;cursor:pointer;color:var(--ink)}
+.subtabs button[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}
+.subtabs button.pr[aria-pressed=true]{background:var(--pr);border-color:var(--pr)}
+.prhead{background:var(--pr);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.prhead h2{margin:0 0 4px;font-size:20px}.prhead p{margin:0;font-size:14px;opacity:.92;line-height:1.5}
+.prhead .bar{background:rgba(255,255,255,.3);margin-top:10px}.prhead .bar i{background:#fff}
+.prcard{border:2px solid var(--pr);border-radius:14px;padding:16px;background:var(--prbg);margin-bottom:12px}
+.prcard .pnum{font-size:44px;font-weight:900;color:var(--pr)}.prcard .pnum small{font-size:18px;color:var(--soft);font-weight:700}
+.prbtns{display:flex;gap:10px;margin-top:12px}.prbtns button{flex:1;padding:12px;border-radius:12px;font-size:16px;font-weight:800;border:2px solid var(--pr);background:#fff;color:var(--pr);cursor:pointer}
+.prbtns button.main{background:var(--pr);color:#fff}
+.prbtns button:disabled{opacity:.4;cursor:not-allowed}
+.prgate{background:#fff;border-left:5px solid var(--warn);padding:10px 12px;border-radius:8px;margin-top:10px;font-size:15px;color:var(--warn);font-weight:700}
+.prgroups{list-style:none;padding:0;margin:10px 0 0;font-size:14px;color:var(--soft)}.prgroups li{margin:3px 0}
+.pv{display:flex;gap:6px;margin:4px 0 10px}.pv button{flex:1;padding:8px;border-radius:10px;border:1.5px solid var(--pr);background:#fff;color:var(--pr);font-weight:800;cursor:pointer}
+.pv button[aria-pressed=true]{background:var(--pr);color:#fff}
+.prgrp{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--card,#fff)}
+.prgrp h3{margin:0 0 6px;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.prgrp h3 span{font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--panel)}
+.prgrp h3 span.ok{background:var(--ok);color:#fff}
+.prgrp ul{list-style:none;padding:0;margin:0;font-size:14px}.prgrp li{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line)}
+.prgrp li.ok b{color:var(--ok)}.prgrp li.wait b{color:var(--soft)}
+.side.prside h2{color:var(--pr)}
+.st.lock{background:var(--panel);color:var(--soft)}
 .modehint{font-size:14px;color:var(--soft);margin:8px 0 0}
 .sample{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px 14px;font-weight:700;margin-top:14px}
 .sample.done{background:var(--okbg);color:var(--ok)}
@@ -301,8 +327,8 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
   <div class="picks" id="picks" hidden></div>
   <section class="grid">
     <div id="main"></div>
-    <aside class="side">
-      <h2>點貨總覽（掃到 vs 櫃單）</h2>
+    <aside class="side" id="sidebox">
+      <h2 id="sidetitle">點貨總覽（掃到 vs 櫃單）</h2>
       <div class="prog" id="prog"></div>
       <div class="sum" id="sum"></div>
       <div class="lt">
@@ -315,7 +341,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-24b</span>
+        <span class="hint" style="align-self:center">版本 2026-12-26a</span>
       </div>
     </aside>
   </section>
@@ -394,7 +420,7 @@ const NS = PRACTICE ? 'stockp.' : 'stock.';
 const LS = (k, v) => { const name = (k === 'cfg' || k === 'products' ? 'stock.' : NS) + k; try { if (v === undefined) return JSON.parse(localStorage.getItem(name)); localStorage.setItem(name, JSON.stringify(v)); return true; } catch(e) { return v === undefined ? null : false; } };
 
 let cfg = LS('cfg') || {};
-let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, boxT:{}, flow:null, done:[], ended:false, hist:[]}, LS('ui') || {});
+let S = Object.assign({who:'', brand:'巨人', mode:'recv', type:'g', filter:'all', sort:'o', cur:null, sound:true, dev:'', boxNo:1, box:{}, boxT:{}, flow:null, done:[], ended:false, hist:[], lookTab:'info', prView:'item'}, LS('ui') || {});
 if (!S.boxT) S.boxT = {};
 if (!S.done) S.done = [];
 delete S.pendBox;
@@ -402,7 +428,8 @@ if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
 if (!S.hist) S.hist = [];
 if (!CATS.includes(S.type)) S.type = 'g';
 S.hist = S.hist.filter(h => CATS.includes(h.t));
-let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], boxups:[], failed:[]}, LS('queue') || {});
+let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], boxups:[], prs:[], failed:[]}, LS('queue') || {});
+if (!Q.prs) Q.prs = [];
 let P = [], byKey = {}, byB = {};
 let server = {totals:{}, samples:{}, defects:{}, shows:{}};
 const saveUI = () => LS('ui', S);
@@ -410,7 +437,24 @@ function saveQ(){ if (!LS('queue', Q)) msg('這台裝置的暫存空間已滿，
 const key = p => p.brand + '|' + p.i;
 const uid = () => S.dev + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length + Q.boxups.length;
+const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length + Q.boxups.length + Q.prs.length;
+// ---------------- 公關品撿貨：清單來自後台「公關品清單」，已撿數量＝後台紀錄＋本機還沒上傳的
+const prList = () => ((server.pr || {}).list || []).filter(x => x.b === S.brand && byKey[x.b + '|' + x.i]);
+function prNeed(k){ return prList().reduce((a, x) => a + (x.b + '|' + x.i === k ? x.q : 0), 0); }
+function prPicked(k){ return Math.max(0, (((server.pr || {}).picked || {})[k] || 0) + Q.prs.filter(x => x.brand + '|' + x.i === k).reduce((a, x) => a + x.q, 0)); }
+const prReady = p => !!p.eq && tot(p) >= p.eq;   // 這項點收完成（實收≧應到）才可以撿公關品
+function prItems(){
+  const seen = {}, out = [];
+  prList().forEach(x => { const k = x.b + '|' + x.i; if (!seen[k]) { seen[k] = 1; out.push(byKey[k]); } });
+  return out;
+}
+function prState(p){
+  const k = key(p), need = prNeed(k), got = prPicked(k);
+  if (!need) return ['na', '不在公關品清單'];
+  if (got >= need) return ['ok', '已撿齊'];
+  if (!prReady(p)) return ['lock', '尚未點收完成'];
+  return got ? ['mid', '還差 ' + (need - got)] : ['todo', '未撿'];
+}
 // 手機、平板（觸控螢幕）不要自動把游標放進輸入框，否則會跳出鍵盤；相機開著時也不要。外接掃描器打字時會自動接上（見 keydown）
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 function focusScan(){ if (TOUCH || scanner) return; $('scan').focus(); }
@@ -500,8 +544,16 @@ const brandP = () => P.filter(p => p.brand === S.brand);
 // ---------------- server
 // 練習用的假後台：照正式後台的規則計算，但只存在本機
 function practiceApi(body){
-  const st = Object.assign({totals:{}, samples:{}, defects:{}, shows:{}}, LS('pserver') || {});
-  const acked = [];
+  const st = Object.assign({totals:{}, samples:{}, defects:{}, shows:{}, prPicked:{}}, LS('pserver') || {});
+  const acked = [], prRejected = [];
+  if (!st.prPicked) st.prPicked = {};
+  const plist = LS('prlist') || [];
+  (body.prs || []).forEach(x => {
+    acked.push(x.id);
+    const k = x.brand + '|' + x.i, p = byKey[k], need = plist.reduce((a, y) => a + (y.b + '|' + y.i === k ? y.q : 0), 0), t = st.totals[k] || [], got = st.prPicked[k] || 0;
+    const why = !need ? '不在公關品清單上' : x.q > 0 && !(p && p.eq && t.reduce((a, n) => a + n, 0) >= p.eq) ? '這項還沒點收完成' : got + x.q > need ? '已經撿滿（需要 ' + need + ' 件）' : got + x.q < 0 ? '沒有可退回的件數' : '';
+    if (why) prRejected.push({id:x.id, brand:x.brand, i:x.i, q:x.q, reason:why}); else st.prPicked[k] = got + x.q;
+  });
   // 練習紀錄（給督導練習簽核頁用），只存在這台裝置
   const lg = Object.assign({ops:[], boxes:[], defects:[]}, LS('plog') || {});
   (body.ops || []).forEach(o => { if (CATS.includes(o.t)) lg.ops.push({at:o.at, brand:o.brand, i:o.i, t:o.t, q:o.q, who:o.who}); });
@@ -521,13 +573,14 @@ function practiceApi(body){
   if (body.action === 'sample') { const d = body.sample, k = d.brand + '|' + d.i; if (d.v) { if (st.samples[k]) taken = typeof st.samples[k] === 'string' ? st.samples[k] : '已撿 6 件'; else st.samples[k] = '已撿 ' + ((byKey[k] || {}).sq || 6) + ' 件（' + d.who + ' ' + z(now.getMonth() + 1) + '/' + z(now.getDate()) + ' ' + z(now.getHours()) + ':' + z(now.getMinutes()) + '）'; } else delete st.samples[k]; }
   st.at = z(now.getHours()) + ':' + z(now.getMinutes()) + ':' + z(now.getSeconds());
   LS('pserver', st);
-  return Object.assign({ok:true, acked, state:st}, taken ? {taken} : {});
+  return Object.assign({ok:true, acked, prRejected, state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}})}, taken ? {taken} : {});
 }
 async function api(body){
   if (PRACTICE && body.action !== 'init') return practiceApi(body);
   if (PRACTICE && body.action === 'init') {   // 只讀商品清單，不讀也不寫正式點貨數字
     const j = await realApi({action:'init'});
-    return {ok:true, products:j.products, state:practiceApi({})};
+    LS('prlist', (j.state && j.state.pr && j.state.pr.list) || []);   // 公關品清單照正式後台，撿貨數字只記在本機
+    return {ok:true, products:j.products, state:practiceApi({}).state};
   }
   return realApi(body);
 }
@@ -550,15 +603,16 @@ let busy = false, lastPoll = 0, failing = false, lastFail = 0, sending = '';
 async function tick(){
   if (busy || !cfg.api) return;
   if (failing && Date.now() - lastFail < 8000) return;   // 斷線時每 8 秒重試一次，不要一直打後台
-  const small = Q.ops.length + Q.boxes.length + Q.samples.length;
+  const small = Q.ops.length + Q.boxes.length + Q.samples.length + Q.prs.length;
   if (!pending() && Date.now() - lastPoll < 15000) return;
   busy = true;
   try {
     let j;
     if (small) {
-      j = await api({action:'sync', ops:Q.ops.slice(0, 500), boxes:Q.boxes.slice(0, 50), samples:Q.samples.slice(0, 50)});
+      j = await api({action:'sync', ops:Q.ops.slice(0, 500), boxes:Q.boxes.slice(0, 50), samples:Q.samples.slice(0, 50), prs:Q.prs.slice(0, 200)});
       const ack = new Set(j.acked);
-      Q.ops = Q.ops.filter(o => !ack.has(o.id)); Q.boxes = Q.boxes.filter(b => !ack.has(b.id)); Q.samples = Q.samples.filter(s => !ack.has(s.id));
+      Q.ops = Q.ops.filter(o => !ack.has(o.id)); Q.boxes = Q.boxes.filter(b => !ack.has(b.id)); Q.samples = Q.samples.filter(s => !ack.has(s.id)); Q.prs = Q.prs.filter(x => !ack.has(x.id));
+      (j.prRejected || []).forEach(x => reject('公關品撿貨', x, {message:x.reason}));
       saveQ();
     } else if (Q.boxups.length || Q.defects.length || Q.shows.length || Q.cancels.length) {
       // 有照片的資料一次送一筆
@@ -646,6 +700,7 @@ function find(q, fromKeyboard){
       else { beep(s[0] !== 'bad'); msg(`${p.n} ${TN[ty]} +1　累計 ${tot(p)} / ${p.eq}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
       return;
     }
+    if (S.mode === 'look' && S.lookTab === 'pr') return prScan(p, 1);
     beep(true); return pick(p);
   }
   const hits = brandP().filter(p => p.n.includes(q) || p.c.includes(q) || p.box.includes(q));
@@ -654,6 +709,21 @@ function find(q, fromKeyboard){
   msg('找到 ' + hits.length + ' 項，請選擇：', 'info');
   $('picks').innerHTML = hits.slice(0, 12).map(p => `<button type="button" data-k="${esc(key(p))}"><span>${esc(p.n)}</span><span>${esc(status(p)[1])}</span></button>`).join('');
   $('picks').hidden = false;
+}
+// 公關品撿：每掃一件 +1；撿錯了按「撿錯了，退回 1 件」
+function prScan(p, q){
+  S.cur = key(p); saveUI();
+  const k = key(p), need = prNeed(k), got = prPicked(k);
+  if (!S.who) { beep(false); msg('請先在上方輸入你的名字，再開始撿公關品。', 'err'); stopCam(); $('who').focus(); render(); return; }
+  if (!need) { beep(false); msg(p.n + ' 不在公關品清單上，不用撿。', 'err'); render(); return; }
+  if (q > 0 && !prReady(p)) { beep(false); msg(p.n + ' 還沒點收完成（' + status(p)[1] + '），先不要撿，等這項點齊再來。', 'err'); render(); return; }
+  if (q > 0 && got >= need) { beep(false); msg(p.n + ' 公關品已經撿齊 ' + need + ' 件，這件請放回大貨。', 'err'); render(); return; }
+  if (q < 0 && got <= 0) { msg('這項還沒有撿，不用退回。', 'err'); return; }
+  Q.prs.push({id:uid(), brand:p.brand, i:p.i, q, who:S.who, dev:S.dev, at:stamp()}); saveQ();
+  const now = got + q;
+  beep(q > 0);
+  msg(q > 0 ? (now >= need ? `${p.n} 公關品撿齊了！${now} / ${need} 件` : `${p.n} 公關品 +1　${now} / ${need} 件，還差 ${need - now}`) : `${p.n} 退回 1 件，公關品 ${now} / ${need} 件`, q > 0 ? 'ok' : 'info');
+  render(true);
 }
 function pick(p){
   S.cur = key(p); saveUI(); $('picks').hidden = true;
@@ -795,6 +865,48 @@ function viewRecv(p, bump, callSample){
     ${boxList()}</div>`;
 }
 let cancelArm = null, cancelTimer = 0;
+// 公關品撿貨頁：和點貨分開，只在「掃碼查商品」裡
+function viewPr(p){
+  const items = prItems(), need = items.reduce((a, x) => a + prNeed(key(x)), 0), got = items.reduce((a, x) => a + Math.min(prPicked(key(x)), prNeed(key(x))), 0);
+  const ready = items.filter(prReady).length;
+  const head = `<div class="prhead"><h2>公關品撿貨</h2><p>這裡撿的是行銷的公關品，和點貨分開記錄。每項商品<b>點收完成後</b>才能撿；每掃一件記 1 件，從大貨扣掉。</p>
+    <p style="margin-top:6px">已撿 <b>${got}</b> / ${need} 件・可撿 ${ready} / ${items.length} 項</p><div class="bar"><i style="width:${need ? got / need * 100 : 0}%"></i></div></div>`;
+  if (!items.length) return head + '<div class="empty"><h2>公關品清單還沒建立</h2><p>後台「公關品清單」整理好之後，這裡就會列出要撿的商品。</p></div>';
+  let card = '';
+  const k = p && key(p), n = p ? prNeed(k) : 0;
+  if (p && n) {
+    const g = prPicked(k), st = prState(p), groups = prList().filter(x => x.b + '|' + x.i === k);
+    card = `<div class="prcard"><div class="pname">${esc(p.n)}</div><div class="pnum">${g} <small>/ 公關需求 ${n} 件</small></div>
+      <div class="st ${st[0]}" style="display:inline-block">${esc(st[1])}</div>
+      ${st[0] === 'lock' ? `<div class="prgate">點貨狀態：${esc(status(p)[1])}。這項點齊後才能撿公關品。</div>` : ''}
+      <div class="prbtns"><button type="button" class="main" data-pr="1" ${st[0] === 'lock' || g >= n ? 'disabled' : ''}>沒有條碼：+1 件</button><button type="button" data-pr="-1" ${g ? '' : 'disabled'}>撿錯了，退回 1 件</button></div>
+      <ul class="prgroups">${groups.map(x => `<li>${esc(x.g)}${x.note ? '（' + esc(x.note) + '）' : ''}：${x.q} 件</li>`).join('')}</ul></div>`;
+  } else if (p) card = `<div class="prcard"><div class="pname">${esc(p.n)}</div><p>這項不在公關品清單上，不用撿。</p></div>`;
+  else card = `<div class="prcard"><p style="margin:0">掃描商品條碼開始撿，或從右邊清單點選品項。</p></div>`;
+  const pv = `<div class="pv" role="group" aria-label="檢視方式"><button type="button" data-pv="item" aria-pressed="${S.prView !== 'group'}">依品項撿貨</button><button type="button" data-pv="group" aria-pressed="${S.prView === 'group'}">依組別分裝</button></div>`;
+  let body = '';
+  if (S.prView === 'group') {
+    const groups = [];
+    prList().forEach(x => { let g = groups.find(y => y.g === x.g); if (!g) groups.push(g = {g:x.g, note:x.note, its:[]}); g.its.push(x); });
+    body = `<p class="hint" style="margin:0 0 8px">撿貨是撿總數；全部撿齊後，照這裡分裝到各組。媒體日的款式依清單隨機分給各份。</p>` + groups.map(g => {
+      const done = g.its.every(x => prPicked(x.b + '|' + x.i) >= prNeed(x.b + '|' + x.i));
+      return `<div class="prgrp"><h3>${esc(g.g)}${g.note ? '・' + esc(g.note) : ''}<span class="${done ? 'ok' : ''}">${done ? '可以分裝' : '撿貨中'}</span></h3><ul>${g.its.map(x => { const ok = prPicked(x.b + '|' + x.i) >= prNeed(x.b + '|' + x.i); return `<li class="${ok ? 'ok' : 'wait'}"><span>${esc(byKey[x.b + '|' + x.i].n)}</span><b>${x.q} 件${ok ? ' ✓' : ''}</b></li>`; }).join('')}</ul></div>`;
+    }).join('');
+  }
+  return head + card + pv + body;
+}
+// 公關品模式的右側清單
+function prSide(){
+  $('sidetitle').textContent = '公關品撿貨清單';
+  const items = prItems();
+  const c = {all:items.length, todo:0, lock:0, mid:0, ok:0};
+  items.forEach(p => c[prState(p)[0]]++);
+  $('prog').innerHTML = `<p>未點收完成的品項先不能撿（灰色）。</p>`;
+  $('sum').hidden = true; document.querySelector('.lt').hidden = true;
+  const order = {mid:0, todo:1, lock:2, ok:3};
+  $('list').innerHTML = items.slice().sort((a, b) => order[prState(a)[0]] - order[prState(b)[0]] || a.i - b.i).map(p => { const s = prState(p), k = key(p); return `<button type="button" class="row" data-k="${esc(k)}"><span class="rn">${esc(p.n)}</span><span class="rq">${prPicked(k)} / ${prNeed(k)}</span><span class="st ${s[0]}">${esc(s[1])}</span></button>`; }).join('')
+    || '<p class="hint" style="padding:12px">公關品清單還沒建立</p>';
+}
 function viewLook(p){
   if (!p) return `<div class="empty"><b>掃描或點選商品即可查詢</b>顯示品名、售價、限購與點貨狀況，也可以在這裡登記展示品、點收後才發現的瑕疵。查詢模式不會增加點貨數量。</div>`;
   const c = cnt(p), st = status(p), di = defInfo(p), si = showInfo(p);
@@ -835,7 +947,13 @@ function render(bump, callSample){
   document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.id === 'mode-' + S.mode));
   const p = byKey[S.cur]?.brand === S.brand ? byKey[S.cur] : null;
   const ae = document.activeElement, typing = ae && ae.classList?.contains('adjin') && $('main').contains(ae);
-  if (!typing) $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample) : viewLook(p);
+  const prMode = S.mode === 'look' && S.lookTab === 'pr';
+  if (!typing) $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample)
+    : `<div class="subtabs" role="group" aria-label="查商品功能"><button type="button" data-lt="info" aria-pressed="${!prMode}">查商品・展示品</button><button type="button" class="pr" data-lt="pr" aria-pressed="${prMode}">公關品撿貨</button></div>` + (prMode ? viewPr(p) : viewLook(p));
+  $('sidebox').classList.toggle('prside', prMode);
+  if (prMode) { prSide(); return; }
+  $('sidetitle').textContent = '點貨總覽（掃到 vs 櫃單）';
+  $('sum').hidden = false; document.querySelector('.lt').hidden = false;
   const n = Object.values(S.box).reduce((a, q) => a + q, 0);
   $('binfo').innerHTML = `第 ${S.boxNo} 箱・已掃 ${n} 件<small>${esc(S.who || '請先填點貨人')}</small>`;
 
@@ -1014,6 +1132,9 @@ document.addEventListener('click', e => {
   const k = e.target.closest('[data-k]'); if (k && byKey[k.dataset.k]) { pick(byKey[k.dataset.k]); return; }
   const b = e.target.closest('[data-b]'); if (b) { S.brand = b.dataset.b; S.cur = null; saveUI(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
+  const lt = e.target.closest('[data-lt]'); if (lt) { S.lookTab = lt.dataset.lt; saveUI(); render(); msg(S.lookTab === 'pr' ? '公關品撿貨：掃到的商品會記成公關品（不是點貨）' : '查商品：掃碼看商品資料、登記展示品', 'info'); focusScan(); return; }
+  const pvb = e.target.closest('[data-pv]'); if (pvb) { S.prView = pvb.dataset.pv; saveUI(); render(); return; }
+  const prb = e.target.closest('[data-pr]'); if (prb && byKey[S.cur]) { prScan(byKey[S.cur], +prb.dataset.pr); return; }
   const t = e.target.closest('[data-t]'); if (t) { S.type = t.dataset.t; saveUI(); render(); msg(S.type === 'g' && catBrand(S.brand) ? '大貨（自動）：只有一種類別的商品會自動歸類，其他記為大貨' : '之後每掃一次記為「' + TN[S.type] + '」', 'info'); focusScan(); return; }
   const p = byKey[S.cur];
   const cl = e.target.closest('[data-claim]'); if (cl && byKey[cl.dataset.claim]) claimSample(byKey[cl.dataset.claim], true);
