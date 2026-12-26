@@ -341,7 +341,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-26a</span>
+        <span class="hint" style="align-self:center">版本 2026-12-26b</span>
       </div>
     </aside>
   </section>
@@ -731,17 +731,26 @@ function pick(p){
   render();
 }
 
+// 布丁狗有倉庫舊品（前一場）和新進貨混在一起：件數不超過這項的舊品數量時，可能是舊品箱，不用櫃單箱入數比對
+function oldBox(p, n){
+  if (!p || !p.cat) return false;
+  const old = (p.bat || []).filter(b => /舊品/.test(b.note || '')).reduce((a, b) => a + b.g + b.s + b.v + b.x, 0);
+  return old > 0 && n <= old;
+}
 function boxCheck(items){
   const ks = Object.keys(items), total = ks.reduce((a, k) => a + items[k], 0);
   if (ks.length === 1) {
     const p = byKey[ks[0]], opts = [...new Set((p.spec || []).filter(s => s[2] !== 'm').map(s => s[0]))];
     if (!opts.length) return ['未知', '櫃單沒有這項的箱入規格，不比對箱入數'];
-    return opts.includes(total) ? ['符合', '符合櫃單箱入 ' + total + ' 件'] : ['不符', '櫃單箱入應為 ' + opts.join(' 或 ') + ' 件，這箱掃到 ' + total + ' 件'];
+    if (opts.includes(total)) return ['符合', '符合櫃單箱入 ' + total + ' 件'];
+    if (oldBox(p, total)) return ['未知', '不是櫃單箱入數，但件數在倉庫舊品數量內，可能是舊品箱，不比對'];
+    return ['不符', '櫃單箱入應為 ' + opts.join(' 或 ') + ' 件，這箱掃到 ' + total + ' 件'];
   }
   // 櫃單沒有箱入規格的品項（例如布丁狗）可能是混箱：不比對，照實記錄
   const nospec = ks.filter(k => !(byKey[k].spec || []).length);
   if (nospec.length) return ['未知', '混箱，' + (nospec.length === ks.length ? '這些品項' : nospec.map(k => byKey[k].n).join('、')) + '櫃單沒有箱入規格，不比對箱入數'];
   const bad = ks.filter(k => { const m = (byKey[k].spec || []).find(s => s[2] === 'm'); return !m || m[3] !== items[k]; });
+  if (bad.length && bad.every(k => oldBox(byKey[k], items[k]))) return ['未知', '混箱，件數在倉庫舊品數量內，可能是舊品箱，不比對箱入數'];
   return bad.length ? ['不符', '混裝箱：' + bad.map(k => { const m = (byKey[k].spec || []).find(s => s[2] === 'm'); return byKey[k].n + ' 掃到 ' + items[k] + '，櫃單 ' + (m ? m[3] : '無'); }).join('；')]
                     : ['符合', '混裝箱各品項數量符合櫃單'];
 }
