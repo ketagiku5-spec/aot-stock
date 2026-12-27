@@ -343,7 +343,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-27a</span>
+        <span class="hint" style="align-self:center">版本 2026-12-27b</span>
       </div>
     </aside>
   </section>
@@ -670,6 +670,9 @@ function msg(text, kind){ const m = $('msg'); m.textContent = text; m.className 
 function add(p, n, type, noHist){
   type = type || S.type;
   const c = cnt(p); if (n < 0 && c[type] + n < 0) return false;
+  // 點貨時只能扣自己這一箱掃過的件數，不能扣到別人、或已經點完的箱子（那要找督導處理）
+  if (S.mode === 'recv' && n < 0 && boxN(p, type) + n < 0) { add.why = 'box'; return false; }
+  add.why = '';
   Q.ops.push({id:uid(), brand:p.brand, i:p.i, t:type, q:n, who:S.who, dev:S.dev, box:S.dev + '-' + S.boxNo, at:stamp()});
   saveQ();
   const k = key(p); S.box[k] = Math.max(0, (S.box[k] || 0) + n); if (!S.box[k]) delete S.box[k];
@@ -1165,7 +1168,7 @@ document.addEventListener('click', e => {
     if (S.flow) { msg(flowWait(), 'err'); return; }
     if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
     if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　${boxTxt(p)}`, 'info'); }
-    else msg(TN[ty] + ' 已經是 0，不能再減。', 'err');
+    else msg(add.why === 'box' ? '這箱的' + TN[ty] + '只有 ' + boxN(p, ty) + ' 件，不能再減。已經點完的箱子數量不對，請找督導處理。' : TN[ty] + ' 已經是 0，不能再減。', 'err');
   }
   if (e.target.id === 'undo') undo();
   if (e.target.id === 'newcount') { S.ended = false; S.done = []; saveUI(); render(); focusScan(); }
@@ -1183,7 +1186,7 @@ function setCount(inp){
   if (v === have) return;
   if (S.flow) { inp.value = have; msg(flowWait(), 'err'); return; }
   if (!S.who) { inp.value = have; msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  if (!add(p, v - have, t)) { inp.value = have; msg('全部人合計的' + TN[t] + '不夠扣，請確認件數', 'err'); return; }
+  if (!add(p, v - have, t)) { inp.value = have; msg('全部人合計的' + TN[t] + '不夠扣，請確認件數', 'err'); return; }   // v ≥ 0 所以不會扣超過這箱
   render(true);
   msg(`${p.n} 這箱${TN[t]}改成 ${v} 件（${v > have ? '+' : '−'}${Math.abs(v - have)}）　${boxTxt(p)}・${status(p)[1]}`, 'info');
 }
@@ -1247,7 +1250,7 @@ function finishBox(end){
   const left = sampleNeed(f).filter(p => !sampled(p)).length;
   if (left && !f.skipArm) { f.skipArm = true; saveUI(); render(); return; }   // 還有大貨樣沒登記：先提醒一次
   const was = S.type;
-  S.flow = null; S.boxNo++; S.box = {}; S.boxT = {}; S.type = 'g'; S.ended = !!end; saveUI(); render();
+  S.flow = null; S.boxNo++; S.box = {}; S.boxT = {}; S.hist = []; S.type = 'g'; S.ended = !!end; saveUI(); render();
   msg(end ? `本次清點已結束，共 ${S.done.length} 箱。` : `開始第 ${S.boxNo} 箱，拆箱後直接掃。${was !== 'g' ? '已自動切回大貨模式。' : ''}`, 'info');
   if (end) window.scrollTo({top:0, behavior:'smooth'}); else focusScan();
 }
@@ -1258,7 +1261,7 @@ function undo(){
   let ok;
   if (h.from) { ok = add(p, -h.q, h.t, true); if (ok) add(p, h.q, h.from, true); }
   else ok = add(p, -h.q, h.t, true);
-  if (!ok) { S.hist.push(h); msg('無法復原：數量已經是 0', 'err'); return; }
+  if (!ok) { S.hist.push(h); msg(add.why === 'box' ? '無法復原：這箱已經沒有這項可以扣' : '無法復原：數量已經是 0', 'err'); return; }
   saveUI(); render();
   msg('已復原：' + p.n + (h.from ? ` ${h.q} 件${TN[h.t]}改回${TN[h.from]}` : ' ' + TN[h.t] + ' ' + (h.q > 0 ? '−' : '+') + Math.abs(h.q) + ' 件') + '', 'info');
 }
