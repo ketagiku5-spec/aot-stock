@@ -73,6 +73,8 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .count strong{font-size:clamp(56px,8vw,86px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 .count span{font-size:clamp(19px,2.4vw,26px);font-weight:700;color:var(--soft)}
 .count.bump strong{animation:bump .35s}
+.mybox{background:#FFF6DA;border:1px solid #E8C547;border-radius:10px;padding:8px 12px;margin:4px 0 8px;font-weight:700;font-size:18px}
+.mybox b{font-size:28px;margin:0 2px}.mybox small{display:block;font-weight:500;font-size:13px;color:var(--soft)}
 @keyframes bump{0%{color:var(--red);transform:scale(1.08)}100%{}}
 .state{font-weight:700;font-size:15px;margin-bottom:8px}
 .state.ok{color:var(--ok)}.state.bad{color:var(--red)}.state.mid{color:var(--soft)}
@@ -341,7 +343,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-26b</span>
+        <span class="hint" style="align-self:center">版本 2026-12-27a</span>
       </div>
     </aside>
   </section>
@@ -468,6 +470,9 @@ function cnt(p){
   return c;
 }
 const tot = p => { const c = cnt(p); return c.g + c.s + c.v + c.x; };
+// 這一箱（這支手機目前這箱）掃了幾件；同一品項有別人同時在點時，上面的合計會一起變，這個數字只算自己這箱
+const boxN = (p, t) => { const b = S.boxT[key(p)] || {}; return t ? (b[t] || 0) : CATS.reduce((a, x) => a + (b[x] || 0), 0); };
+const boxTxt = p => `這箱 ${boxN(p)} 件｜全部人合計 ${tot(p)} / ${p.eq || '—'}`;
 // 各類別：應到、實收、狀態
 function catRows(p){
   if (!p.cat) return [];
@@ -696,8 +701,8 @@ function find(q, fromKeyboard){
       if (!p.eq) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
       else if (callSample) { beep(true); msg(`${p.n} 已全部點齊！這箱掃完按「這箱點完」，收尾時再登記撿大貨樣。`, 'ok'); }
       else if (p.cat && !p.cat[ty]) { beep(false); msg(`${p.n}：這項沒有應到「${TN[ty]}」，已照實記錄為${TN[ty]}。請確認是否拿錯箱或切錯模式（可在「數量不對？」修正）。`, 'err'); }
-      else if (p.cat) { const r = catRows(p).find(x => x.t === ty); beep(s[0] !== 'bad'); msg(`${p.n} ${TN[ty]} +1${auto ? '（這項只有' + TN[ty] + '，已自動歸類）' : ''}　${TN[ty]} ${r.g} / ${r.e}・${r.st[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
-      else { beep(s[0] !== 'bad'); msg(`${p.n} ${TN[ty]} +1　累計 ${tot(p)} / ${p.eq}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
+      else if (p.cat) { const r = catRows(p).find(x => x.t === ty); beep(s[0] !== 'bad'); msg(`${p.n} ${TN[ty]} +1${auto ? '（這項只有' + TN[ty] + '，已自動歸類）' : ''}　這箱 ${boxN(p)} 件｜${TN[ty]}全部合計 ${r.g} / ${r.e}・${r.st[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
+      else { beep(s[0] !== 'bad'); msg(`${p.n} ${TN[ty]} +1　${boxTxt(p)}・${s[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
       return;
     }
     if (S.mode === 'look' && S.lookTab === 'pr') return prScan(p, 1);
@@ -855,7 +860,8 @@ function viewRecv(p, bump, callSample){
   return `${S.ended ? endCard() : ''}<div class="card">
     <div class="pname">${esc(p.n)}</div>
     <div class="meta"><span>條碼 <b>${esc(p.b || '無條碼')}</b></span><span>外箱 <b>${esc(p.box || '—')}</b></span>${p.l ? `<span class="tag">${esc(p.l)}</span>` : ''}</div>
-    <div class="count ${bump ? 'bump' : ''}"><strong>${t}</strong><span>/ ${p.cat ? '應到' : '櫃單'} ${p.eq || '—'} 件</span></div>
+    <div class="count ${bump ? 'bump' : ''}"><strong>${t}</strong><span>/ ${p.cat ? '應到' : '櫃單'} ${p.eq || '—'} 件（全部人合計）</span></div>
+    ${S.mode === 'recv' ? `<div class="mybox">你這一箱：<b>${boxN(p)}</b> 件<small>同一品項有別人同時在點時，上面的合計會一起跳；核對這箱請看這個數字</small></div>` : ''}
     <div class="state ${st[0] === 'ok' ? 'ok' : st[0] === 'bad' ? 'bad' : 'mid'}">${esc(st[1])}${p.eb ? `・櫃單 ${p.eb} 箱` : ''}</div>
     <div class="bar" aria-hidden="true">${(p.cat ? CATS : ['g','s']).map(k => `<i class="${k}" style="width:${c[k]/max*100}%"></i>`).join('')}</div>
     ${p.cat ? catPanel(p, lt) + (di.q ? `<div class="nums"><div class="dn"><span>大貨其中瑕疵（登記）</span><strong>${di.q}</strong></div></div>` : '')
@@ -865,10 +871,10 @@ function viewRecv(p, bump, callSample){
     ${sampleBox(p)}
     <details class="more" ${S.moreOpen ? 'open' : ''}><summary>數量不對？在這裡修正</summary>
       <div class="morebox">
-        <p class="hint" style="margin:0">直接把數字改成實際件數，或按 −／＋ 調整。</p>
-        <div class="adj">${(p.cat ? CATS : ['g','s']).map(t => `<div class="adjrow"><label for="set-${t}">${TN[t]}</label><button type="button" data-adj="${t}" data-n="-1" aria-label="${TN[t]}減 1">−</button><input id="set-${t}" class="adjin" data-set="${t}" type="number" inputmode="numeric" min="0" max="9999" value="${c[t]}" aria-label="${TN[t]}實際件數"><button type="button" data-adj="${t}" data-n="1" aria-label="${TN[t]}加 1">＋</button></div>`).join('')}</div>
+        <p class="hint" style="margin:0">這裡改的是<b>你這一箱</b>的件數，不會動到別人點的。直接把數字改成這箱實際件數，或按 −／＋ 調整。</p>
+        <div class="adj">${(p.cat ? CATS : ['g','s']).map(t => `<div class="adjrow"><label for="set-${t}">${TN[t]}</label><button type="button" data-adj="${t}" data-n="-1" aria-label="${TN[t]}減 1">−</button><input id="set-${t}" class="adjin" data-set="${t}" type="number" inputmode="numeric" min="0" max="9999" value="${boxN(p, t)}" aria-label="這箱${TN[t]}實際件數"><button type="button" data-adj="${t}" data-n="1" aria-label="${TN[t]}加 1">＋</button></div>`).join('')}</div>
         <button type="button" id="undo" class="undo">↶ 復原上一個動作</button>
-        <p class="hint" style="margin:0">掃成大貨其實是${p.cat ? '別的類別' : '備品'}：大貨減、${p.cat ? '那一類' : '備品'}加。沒有條碼的商品：直接填件數。</p>
+        <p class="hint" style="margin:0">掃成大貨其實是${p.cat ? '別的類別' : '備品'}：大貨減、${p.cat ? '那一類' : '備品'}加。沒有條碼的商品：直接填這箱的件數。全部人合計：${(p.cat ? CATS : ['g','s']).map(t => TN[t] + ' ' + c[t]).join('・')}</p>
       </div>
     </details>
     ${boxList()}</div>`;
@@ -1158,7 +1164,7 @@ document.addEventListener('click', e => {
     const ty = a.dataset.adj, n = +a.dataset.n;
     if (S.flow) { msg(flowWait(), 'err'); return; }
     if (!S.who) { msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-    if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　目前大貨 ${cnt(p).g}・備品 ${cnt(p).s}`, 'info'); }
+    if (add(p, n, ty)) { render(true); msg(`${p.n} ${TN[ty]} ${n > 0 ? '+1' : '−1'}　${boxTxt(p)}`, 'info'); }
     else msg(TN[ty] + ' 已經是 0，不能再減。', 'err');
   }
   if (e.target.id === 'undo') undo();
@@ -1170,16 +1176,16 @@ document.addEventListener('click', e => {
 });
 function setCount(inp){
   const p = byKey[S.cur]; if (!p) return;
-  const t = inp.dataset.set, raw = inp.value.trim(), have = cnt(p)[t];
+  const t = inp.dataset.set, raw = inp.value.trim(), have = boxN(p, t);
   if (/^\d{8,14}$/.test(raw)) { inp.value = have; inp.blur(); find(raw, true); return; }   // 掃描器掃進這個框：當作掃描
   const v = parseInt(raw, 10);
   if (raw === '' || isNaN(v) || v < 0 || v > 9999) { inp.value = have; msg('請輸入 0 到 9999 的件數', 'err'); return; }
   if (v === have) return;
   if (S.flow) { inp.value = have; msg(flowWait(), 'err'); return; }
   if (!S.who) { inp.value = have; msg('請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  add(p, v - have, t);
+  if (!add(p, v - have, t)) { inp.value = have; msg('全部人合計的' + TN[t] + '不夠扣，請確認件數', 'err'); return; }
   render(true);
-  msg(`${p.n} ${TN[t]}改成 ${v} 件（${v > have ? '+' : '−'}${Math.abs(v - have)}）　累計 ${tot(p)} / ${p.eq || '—'}・${status(p)[1]}`, 'info');
+  msg(`${p.n} 這箱${TN[t]}改成 ${v} 件（${v > have ? '+' : '−'}${Math.abs(v - have)}）　${boxTxt(p)}・${status(p)[1]}`, 'info');
 }
 document.addEventListener('change', e => { if (e.target.classList?.contains('adjin')) setCount(e.target); });
 document.addEventListener('change', async e => {
@@ -1204,7 +1210,7 @@ function recountBox(){
   S.retried = S.boxNo;   // 這箱已經重點過，下次再不符才給「已確認」選項
   saveQ();
   S.flow = null; S.box = {}; S.boxT = {}; S.hist = []; saveUI(); render();
-  beep(true); msg(`已扣回第 ${f.local} 箱的 ${back} 件，請從第一件重新掃這一箱。`, 'info');
+  beep(true); msg(`已扣回第 ${f.local} 箱的 ${back} 件，請從第一件重新掃這一箱。看「你這一箱」的數字（從 0 開始）；全部人合計包含別人點的，不用把它對成箱入數。`, 'info');
   focusScan();
 }
 function confirmBox(){
