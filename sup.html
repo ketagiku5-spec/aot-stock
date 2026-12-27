@@ -6,6 +6,11 @@
 <meta name="robots" content="noindex">
 <title>督導點收簽核｜快閃店倉儲小幫手</title>
 <style>
+.rstabs{display:flex;gap:8px;margin:10px 0}.rstabs button{flex:1;padding:12px;border-radius:12px;border:2px solid #ccc;background:#fff;font-weight:800;font-size:16px;cursor:pointer}
+.rstabs button[aria-pressed=true]{background:#1F6F4A;border-color:#1F6F4A;color:#fff}
+.rsk{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}.rsk div{flex:1;min-width:130px;background:#E6F4EC;border-radius:12px;padding:10px 12px}.rsk b{display:block;font-size:26px}
+table.rs{width:100%;border-collapse:collapse;font-size:14px}table.rs th,table.rs td{border-bottom:1px solid #ddd;padding:6px 4px;text-align:right;vertical-align:top}table.rs th:first-child,table.rs td:first-child,table.rs td.l{text-align:left}
+table.rs td.l{font-size:12px;color:#555;max-width:260px}.rswrap{overflow-x:auto}
 :root{color-scheme:light;--bg:#fff;--panel:#f4f4f2;--ink:#16181b;--soft:#5a5f66;--line:#dcdcd8;--red:#c8102e;--redbg:#fde8eb;--ok:#1d7a3e;--okbg:#e4f4ea;--warn:#a35d00;--warnbg:#fff1dc}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -104,6 +109,9 @@ h2.sec small{font-size:13px;color:var(--soft);font-weight:500}
       <button type="button" id="reload">重新整理</button>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <div class="rstabs" role="group" aria-label="督導頁功能"><button type="button" id="tabsign" aria-pressed="true">點收簽核</button><button type="button" id="tabrs" aria-pressed="false">補貨上架・倉庫剩餘（巨人）</button></div>
+    <div id="rsout" hidden></div>
+    <div id="signwrap">
     <div id="out"></div>
 
     <h2 class="sec">督導簽核</h2>
@@ -118,6 +126,7 @@ h2.sec small{font-size:13px;color:var(--soft);font-weight:500}
       <div class="padrow"><span class="hint" id="signdate"></span><button type="button" id="clear">清除簽名</button></div>
       <button class="go send" type="button" id="sign">送出簽核</button>
       <div class="msg" id="signmsg" role="alert"></div>
+    </div>
     </div>
   </section>
 </main>
@@ -281,7 +290,7 @@ function draw(){
   $('sign').disabled = !r.scans && !r.defects.length;
 }
 document.addEventListener('change', e => { if (e.target.id === 'onlydiff') { onlyDiff = e.target.checked; draw(); } });
-$('reload').addEventListener('click', load);
+$('reload').addEventListener('click', () => rsMode ? loadRs() : load());
 $('date').addEventListener('change', load);
 $('brand').addEventListener('change', load);
 
@@ -334,11 +343,38 @@ $('sign').addEventListener('click', async () => {
 });
 
 // ---------------- start
+let rsMode = false;
+function setTab(rs){
+  rsMode = rs; $('tabsign').setAttribute('aria-pressed', !rs); $('tabrs').setAttribute('aria-pressed', rs);
+  $('signwrap').hidden = rs; $('rsout').hidden = !rs;
+  $('brand').disabled = rs; $('date').disabled = rs;
+  rs ? loadRs() : load();
+}
+async function loadRs(){
+  msg('msg', '讀取中…', 'info');
+  try {
+    if (PRACTICE) { $('rsout').innerHTML = '<p>練習模式沒有補貨資料，請在正式督導頁查看。</p>'; msg('msg', '', ''); return; }
+    const j = await call({action:'rsreport'}); drawRs(j.report); msg('msg', '', '');
+  } catch(err) {
+    if (err.message === 'PIN') { ss('sup.pw', null); pw = ''; showLogin(); msg('loginmsg', '密碼已更換或失效，請重新登入。', 'err'); }
+    else msg('msg', '讀取失敗：' + err.message + '（後台若還沒更新到補貨版本，請先重新部署）', 'err');
+  }
+}
+function drawRs(r){
+  const it = r.items, sum = f => it.reduce((a, x) => a + f(x), 0);
+  const days = r.days.slice(-7);
+  const k = `<div class="rsk"><div>倉庫剩餘箱數（品項箱）<b>${fmt(sum(x => x.boxes - x.done))}</b></div><div>倉庫剩餘件數<b>${fmt(sum(x => x.leftQ))}</b></div><div>今日補上架件數<b>${fmt(sum(x => x.todayQ))}</b></div><div>累計補上架件數<b>${fmt(sum(x => x.upQ))}</b></div></div>`;
+  const rows = it.map(x => `<tr><td>${x.i}. ${esc(x.n)}</td><td>${x.boxes}</td><td>${x.done}</td><td><b>${x.boxes - x.done}</b></td><td>${fmt(x.leftQ)}</td><td>${fmt(x.upQ)}</td>${days.map(d => `<td>${x.days[d] ? fmt(x.days[d]) : ''}</td>`).join('')}<td class="l">${esc(x.left.join('、'))}</td></tr>`).join('');
+  const table = `<h2 class="sec">各品項 <small>混箱會在每個品項各算一箱；日期欄＝當天補上架件數（最近 7 天）</small></h2><div class="rswrap"><table class="rs"><thead><tr><th>品項</th><th>總箱</th><th>已補完</th><th>倉庫剩</th><th>倉庫件數</th><th>已上架件數</th>${days.map(d => `<th>${esc(d.slice(5))}</th>`).join('')}<th>倉庫未動用箱號</th></tr></thead><tbody>${rows || '<tr><td colspan="9">還沒有點收完成的箱子</td></tr>'}</tbody></table></div>`;
+  const log = `<h2 class="sec">最近的補貨登記</h2><ul>${r.recent.map(x => `<li>${esc(x.at)}　<b>${esc(x.no)}</b> ${esc(x.act)}　${esc(x.text)}・${esc(x.who)}</li>`).join('') || '<li>還沒有</li>'}</ul>`;
+  $('rsout').innerHTML = `<p class="hint">更新：${esc(r.today)}　每日銷量和上架數的比對在「工作總表 › 庫存看板」。</p>` + k + table + log;
+}
 function start(){
   $('login').hidden = true; $('app').hidden = false;
   if (!$('date').value) $('date').value = today();
   try { $('sname').value = localStorage.getItem('sup.name') || ''; } catch(e) {}
   sizePad(); load();
+  $('tabsign').onclick = () => setTab(false); $('tabrs').onclick = () => setTab(true);
 }
 if (PRACTICE) {
   document.title = '【練習】督導點收簽核';

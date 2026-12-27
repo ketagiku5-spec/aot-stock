@@ -106,7 +106,19 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .bats{margin:8px 0 0;padding:8px 12px;background:var(--panel);border-radius:10px;font-size:13px;color:var(--soft);list-style:none}
 .bats li{margin:2px 0}
 /* 公關品撿貨：紫色，和點貨分開 */
-:root{--pr:#6B3FA0;--prbg:#F1EAFB}
+:root{--pr:#6B3FA0;--prbg:#F1EAFB;--rs:#1F6F4A;--rsbg:#E6F4EC}
+.subtabs button.rs[aria-pressed=true]{background:var(--rs);border-color:var(--rs)}
+.rshead{background:var(--rs);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.rshead h2{margin:0 0 4px;font-size:20px}.rshead p{margin:0;font-size:14px;opacity:.95;line-height:1.5}
+.rscard{border:2px solid var(--rs);border-radius:14px;padding:16px;background:var(--rsbg);margin-bottom:12px}
+.rscard .bno{font-size:34px;font-weight:900;color:var(--rs)}.rscard ul{margin:8px 0;padding-left:20px;font-size:17px;line-height:1.6}
+.rscard .done{display:inline-block;background:#fff;border:1px solid var(--rs);color:var(--rs);border-radius:999px;padding:3px 12px;font-weight:800}
+.rscard .todo{display:inline-block;background:#FFF6DA;border:1px solid #E8C547;border-radius:999px;padding:3px 12px;font-weight:800}
+.rsbtn{display:block;width:100%;margin-top:12px;padding:16px;border-radius:12px;border:0;background:var(--rs);color:#fff;font-size:19px;font-weight:900;cursor:pointer}
+.rsbtn:disabled{opacity:.45;cursor:default}.rsundo{margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+.rsboxes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.rsboxes button{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:800;cursor:pointer}
+.rsboxes button.d{background:#eee;color:#888;text-decoration:line-through}
+.rslog{list-style:none;padding:0;margin:8px 0;font-size:15px}.rslog li{padding:6px 0;border-bottom:1px solid var(--line)}
 .subtabs{display:flex;gap:8px;margin:0 0 12px}
 .subtabs button{flex:1;padding:12px 10px;border-radius:12px;border:2px solid var(--line);background:var(--card,#fff);font-size:17px;font-weight:800;cursor:pointer;color:var(--ink)}
 .subtabs button[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}
@@ -343,7 +355,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-27b</span>
+        <span class="hint" style="align-self:center">版本 2026-12-27c</span>
       </div>
     </aside>
   </section>
@@ -430,8 +442,9 @@ if (!S.dev) S.dev = Math.random().toString(36).slice(2, 6).toUpperCase();
 if (!S.hist) S.hist = [];
 if (!CATS.includes(S.type)) S.type = 'g';
 S.hist = S.hist.filter(h => CATS.includes(h.t));
-let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], boxups:[], prs:[], failed:[]}, LS('queue') || {});
+let Q = Object.assign({ops:[], boxes:[], samples:[], defects:[], shows:[], cancels:[], boxups:[], prs:[], rss:[], failed:[]}, LS('queue') || {});
 if (!Q.prs) Q.prs = [];
+if (!Q.rss) Q.rss = [];
 let P = [], byKey = {}, byB = {};
 let server = {totals:{}, samples:{}, defects:{}, shows:{}};
 const saveUI = () => LS('ui', S);
@@ -439,7 +452,7 @@ function saveQ(){ if (!LS('queue', Q)) msg('這台裝置的暫存空間已滿，
 const key = p => p.brand + '|' + p.i;
 const uid = () => S.dev + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length + Q.boxups.length + Q.prs.length;
+const pending = () => Q.ops.length + Q.boxes.length + Q.samples.length + Q.defects.length + Q.shows.length + Q.cancels.length + Q.boxups.length + Q.prs.length + Q.rss.length;
 // ---------------- 公關品撿貨：清單來自後台「公關品清單」，已撿數量＝後台紀錄＋本機還沒上傳的
 const prList = () => ((server.pr || {}).list || []).filter(x => x.b === S.brand && byKey[x.b + '|' + x.i]);
 function prNeed(k){ return prList().reduce((a, x) => a + (x.b + '|' + x.i === k ? x.q : 0), 0); }
@@ -569,6 +582,12 @@ function practiceApi(body){
   (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
   (body.boxes || []).forEach(b => acked.push(b.id));
   if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[], pq:0}; o.n++; o.q += d.qty; if (d.stage === 'post') o.pq = (o.pq || 0) + d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
+  if (body.action === 'restock') {   // 練習：箱子清單照正式後台，補完登記只記在本機
+    const bx = LS('prsboxes') || {}, rej = [];
+    (body.rss || []).forEach(x => { acked.push(x.id); const b = bx[x.no]; const why = !b ? '查無這個箱號' : x.act === 'done' && b[2] ? '這箱已經登記補完' : x.act === 'undo' && !b[2] ? '這箱目前沒有補完的登記' : ''; if (why) rej.push({id:x.id, no:x.no, reason:why}); else if (x.act === 'done') { b[2] = x.at.slice(0, 16); b[3] = x.who; } else { b[2] = ''; b[3] = ''; } });
+    LS('prsboxes', bx);
+    return {ok:true, acked, rsRejected:rej, state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}, rs:{boxes:bx}})};
+  }
   if (body.action === 'boxno') { const c = (LS('pboxseq') || 0) + 1; LS('pboxseq', c); return {ok:true, no:'練-' + String(c).padStart(3, '0')}; }
   if (body.box) { const d = body.box; lg.boxes.push({at:d.at, brand:d.brand, who:d.who, no:d.no, total:d.total, content:d.content, result:d.result, ph:(d.photos || []).length}); if (lg.boxes.length > 5000) lg.boxes = lg.boxes.slice(-5000); LS('plog', lg); }
   if (body.show) { const d = body.show, k = d.brand + '|' + d.i, o = st.shows[k] || {g:0, s:0, d:0, c:0, list:[]}; if (!o.list.some(x => x.id === d.id)) { o[d.src] += d.qty; o.list.push({id:d.id, at:d.at.slice(0, 16), src:d.src, q:d.qty, who:d.who, place:d.place}); o.list = o.list.slice(-8); } st.shows[k] = o; }
@@ -578,13 +597,14 @@ function practiceApi(body){
   if (body.action === 'sample') { const d = body.sample, k = d.brand + '|' + d.i; if (d.v) { if (st.samples[k]) taken = typeof st.samples[k] === 'string' ? st.samples[k] : '已撿 6 件'; else st.samples[k] = '已撿 ' + ((byKey[k] || {}).sq || 6) + ' 件（' + d.who + ' ' + z(now.getMonth() + 1) + '/' + z(now.getDate()) + ' ' + z(now.getHours()) + ':' + z(now.getMinutes()) + '）'; } else delete st.samples[k]; }
   st.at = z(now.getHours()) + ':' + z(now.getMinutes()) + ':' + z(now.getSeconds());
   LS('pserver', st);
-  return Object.assign({ok:true, acked, prRejected, state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}})}, taken ? {taken} : {});
+  return Object.assign({ok:true, acked, prRejected, state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}, rs:{boxes:LS('prsboxes') || {}}})}, taken ? {taken} : {});
 }
 async function api(body){
   if (PRACTICE && body.action !== 'init') return practiceApi(body);
   if (PRACTICE && body.action === 'init') {   // 只讀商品清單，不讀也不寫正式點貨數字
     const j = await realApi({action:'init'});
     LS('prlist', (j.state && j.state.pr && j.state.pr.list) || []);   // 公關品清單照正式後台，撿貨數字只記在本機
+    if (!LS('prsboxes')) { const bx = {}, src = (j.state && j.state.rs && j.state.rs.boxes) || {}; Object.keys(src).forEach(no => { bx[no] = [src[no][0], src[no][1], '', '', src[no][4]]; }); LS('prsboxes', bx); }
     return {ok:true, products:j.products, state:practiceApi({}).state};
   }
   return realApi(body);
@@ -618,6 +638,13 @@ async function tick(){
       const ack = new Set(j.acked);
       Q.ops = Q.ops.filter(o => !ack.has(o.id)); Q.boxes = Q.boxes.filter(b => !ack.has(b.id)); Q.samples = Q.samples.filter(s => !ack.has(s.id)); Q.prs = Q.prs.filter(x => !ack.has(x.id));
       (j.prRejected || []).forEach(x => reject('公關品撿貨', x, {message:x.reason}));
+      saveQ();
+    } else if (Q.rss.length) {
+      j = await api({action:'restock', rss:Q.rss.slice(0, 50)});
+      const ack = new Set(j.acked);
+      Q.rss = Q.rss.filter(x => !ack.has(x.id));
+      (j.rsRejected || []).forEach(x => { Q.failed.push({kind:'補貨上架', at:stamp(), err:x.reason, name:'箱號 ' + x.no, id:x.id}); msg(`${x.no} 的補貨登記被後台退回：${x.reason}`, 'err'); });
+      if (Q.failed.length > 30) Q.failed = Q.failed.slice(-30);
       saveQ();
     } else if (Q.boxups.length || Q.defects.length || Q.shows.length || Q.cancels.length) {
       // 有照片的資料一次送一筆
@@ -687,6 +714,13 @@ let lastKey = '', lastKeyAt = 0;
 function find(q, fromKeyboard){
   q = q.trim(); if (!q) return;
   $('picks').hidden = true;
+  if (S.mode === 'look' && S.lookTab === 'rs' && normBox(q)) {
+    S.rsBox = normBox(q); rsArm = ''; saveUI();
+    const b = rsBoxes()[S.rsBox];
+    if (!b) { beep(false); msg('查無 ' + S.rsBox + '，請確認外箱上的箱號。', 'err'); }
+    else { beep(true); msg(S.rsBox + '：' + b.text + (b.at ? '（已補完上架）' : ''), b.at ? 'info' : 'ok'); }
+    render(); return;
+  }
   if (/^\d{8,14}$/.test(q)) {
     if (fromKeyboard && q === lastKey && Date.now() - lastKeyAt < 300) return;   // scanner read the same code twice
     if (fromKeyboard) { lastKey = q; lastKeyAt = Date.now(); }
@@ -734,7 +768,7 @@ function prScan(p, q){
   render(true);
 }
 function pick(p){
-  S.cur = key(p); saveUI(); $('picks').hidden = true;
+  S.cur = key(p); if (S.mode === 'look' && S.lookTab === 'rs') S.rsBox = ''; saveUI(); $('picks').hidden = true;
   msg(S.mode === 'recv' ? '已選：' + p.n + '（條碼掃不到時，可用「更多」裡的手動輸入數量）' : '已選：' + p.n, 'ok');
   render();
 }
@@ -925,6 +959,65 @@ function prSide(){
   $('list').innerHTML = items.slice().sort((a, b) => order[prState(a)[0]] - order[prState(b)[0]] || a.i - b.i).map(p => { const s = prState(p), k = key(p); return `<button type="button" class="row" data-k="${esc(k)}"><span class="rn">${esc(p.n)}</span><span class="rq">${prPicked(k)} / ${prNeed(k)}</span><span class="st ${s[0]}">${esc(s[1])}</span></button>`; }).join('')
     || '<p class="hint" style="padding:12px">公關品清單還沒建立</p>';
 }
+
+// ---------------- 補貨上架（整箱補完才登記；先只開放進擊的巨人）
+const RS_OPEN = {'巨人': true};
+const rsToday = () => stamp().slice(0, 10);
+// 箱號：輸入 44、044、巨44、巨-044 都算 巨-044
+function normBox(q){ const m = String(q).trim().match(/^(?:巨\s*-?\s*)?(\d{1,4})$/); return m ? '巨-' + m[1].padStart(3, '0') : ''; }
+// 後台的箱子狀態＋這台裝置還沒上傳的登記：{ 箱號: {n, text, at, who, items, wait} }
+function rsBoxes(){
+  const out = {}, src = ((server.rs || {}).boxes) || {};
+  Object.keys(src).forEach(no => { const b = src[no]; out[no] = {n:b[0], text:b[1], at:b[2], who:b[3], items:b[4] || [], wait:false}; });
+  Q.rss.forEach(x => { const b = out[x.no]; if (!b) return; if (x.act === 'done') { b.at = x.at.slice(0, 16); b.who = x.who; } else { b.at = ''; b.who = ''; } b.wait = true; });
+  return out;
+}
+function rsItemBoxes(p){ const all = rsBoxes(); return Object.keys(all).sort().filter(no => all[no].items.some(x => x[0] === p.i)).map(no => Object.assign({no}, all[no])); }
+function rsDo(no, act){
+  if (!S.who) { beep(false); msg('請先在上方輸入你的名字，再登記補貨。', 'err'); $('who').focus(); return; }
+  const b = rsBoxes()[no];
+  if (!b) { beep(false); msg('查無 ' + no + '，要已經點收完成的箱子才能登記。', 'err'); return; }
+  if (act === 'done' && b.at) { beep(false); msg(no + ' 已經登記補完（' + b.who + ' ' + b.at.slice(5) + '）', 'err'); return; }
+  if (act === 'undo' && !b.at) return;
+  Q.rss.push({id:uid(), brand:S.brand, no, act, who:S.who, dev:S.dev, at:stamp()}); saveQ();
+  beep(act === 'done');
+  msg(act === 'done' ? `${no} 已登記補完上架（${b.n} 件）` : `${no} 的補完登記已取消`, act === 'done' ? 'ok' : 'info');
+  render(true);
+}
+function viewRs(p){
+  const head = `<div class="rshead"><h2>補貨上架</h2><p>一箱商品<b>全部補上架、箱子空了</b>才登記。輸入外箱上的箱號（例如輸入 44 就是 巨-044）後按 Enter，或掃商品條碼看這項還有哪些箱子在倉庫。</p></div>`;
+  if (!RS_OPEN[S.brand]) return head + '<div class="empty"><h2>布丁狗先不用登記補貨</h2><p>目前只開放進擊的巨人。</p></div>';
+  const all = rsBoxes(), no = S.rsBox && all[S.rsBox] ? S.rsBox : '';
+  let card = '';
+  if (S.rsBox && !no) card = `<div class="rscard"><div class="bno">${esc(S.rsBox)}</div><p>查無這個箱號。要已經點收完成、有箱號的箱子才能登記；請確認外箱上的號碼。</p></div>`;
+  else if (no) {
+    const b = all[no], names = b.items.map(([i, q]) => `<li>${esc((byKey[S.brand + '|' + i] || {}).n || '項次 ' + i)}　<b>${q}</b> 件</li>`).join('') || `<li>${esc(b.text)}</li>`;
+    card = `<div class="rscard"><div class="bno">${esc(no)}</div>${b.at ? `<span class="done">已補完上架・${esc(b.who)} ${esc(b.at.slice(5))}${b.wait ? '（上傳中）' : ''}</span>` : '<span class="todo">還在倉庫（未登記補完）</span>'}
+      <ul>${names}</ul><p style="margin:0">共 <b>${b.n}</b> 件${b.items.length > 1 ? '（混箱）' : ''}</p>
+      <button type="button" class="rsbtn" data-rs="done" data-no="${esc(no)}" ${b.at ? 'disabled' : ''}>這箱已全部補上架</button>
+      ${b.at ? `<button type="button" class="rsundo" data-rs="undo" data-no="${esc(no)}">${rsArm === no ? '確定取消這箱的補完登記？' : '登記錯了，取消補完'}</button>` : ''}</div>`;
+  } else if (p) {
+    const list = rsItemBoxes(p), left = list.filter(b => !b.at);
+    card = `<div class="rscard"><div class="pname">${esc(p.n)}</div><p style="margin:4px 0">倉庫還有 <b>${left.length}</b> 箱、${left.reduce((a, b) => a + (b.items.find(x => x[0] === p.i) || [0, 0])[1], 0)} 件（共 ${list.length} 箱）</p>
+      <div class="rsboxes">${list.map(b => `<button type="button" class="${b.at ? 'd' : ''}" data-rsbox="${esc(b.no)}">${esc(b.no)}・${(b.items.find(x => x[0] === p.i) || [0, 0])[1]}</button>`).join('') || '<span class="hint">還沒有點收完成的箱子</span>'}</div>
+      <p class="hint" style="margin:0">點箱號可以看內容、登記補完。劃線的是已補完上架的箱子。</p></div>`;
+  } else card = `<div class="rscard"><p style="margin:0">在上方輸入箱號後按 Enter。</p></div>`;
+  const mine = Object.keys(all).filter(n => all[n].at && all[n].at.slice(0, 10) === rsToday()).sort((a, b) => all[b].at.localeCompare(all[a].at));
+  const log = `<h3 style="margin:14px 0 4px">今天已補完上架 ${mine.length} 箱</h3><ul class="rslog">${mine.slice(0, 30).map(n => `<li><b>${esc(n)}</b>　${esc(all[n].text)}・${esc(all[n].who)} ${esc(all[n].at.slice(11))}${all[n].wait ? '（上傳中）' : ''}</li>`).join('') || '<li class="hint">還沒有</li>'}</ul>`;
+  return head + card + log;
+}
+let rsArm = '';
+function rsSide(){
+  $('sidetitle').textContent = '倉庫剩餘（未補上架的箱子）';
+  $('sum').hidden = true; document.querySelector('.lt').hidden = true;
+  const all = rsBoxes(), per = {};
+  Object.keys(all).forEach(no => all[no].items.forEach(([i, q]) => { const o = per[i] || (per[i] = {b:0, left:0, q:0}); o.b++; if (!all[no].at) { o.left++; o.q += q; } }));
+  const items = brandP().filter(p => per[p.i]);
+  const tb = items.reduce((a, p) => a + per[p.i].left, 0);
+  $('prog').innerHTML = `<p>倉庫還有 ${tb} 箱（混箱會在每個品項各算一箱）</p>`;
+  $('list').innerHTML = items.sort((a, b) => per[b.i].left - per[a.i].left || a.i - b.i).map(p => { const o = per[p.i]; return `<button type="button" class="row" data-k="${esc(key(p))}"><span class="rn">${esc(p.n)}</span><span class="rq">剩 ${o.left} / ${o.b} 箱・${o.q} 件</span><span class="st ${o.left ? 'mid' : 'ok'}">${o.left ? '倉庫有貨' : '已全補'}</span></button>`; }).join('')
+    || '<p class="hint" style="padding:12px">還沒有點收完成的箱子</p>';
+}
 function viewLook(p){
   if (!p) return `<div class="empty"><b>掃描或點選商品即可查詢</b>顯示品名、售價、限購與點貨狀況，也可以在這裡登記展示品、點收後才發現的瑕疵。查詢模式不會增加點貨數量。</div>`;
   const c = cnt(p), st = status(p), di = defInfo(p), si = showInfo(p);
@@ -965,11 +1058,13 @@ function render(bump, callSample){
   document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.id === 'mode-' + S.mode));
   const p = byKey[S.cur]?.brand === S.brand ? byKey[S.cur] : null;
   const ae = document.activeElement, typing = ae && ae.classList?.contains('adjin') && $('main').contains(ae);
-  const prMode = S.mode === 'look' && S.lookTab === 'pr';
+  const prMode = S.mode === 'look' && S.lookTab === 'pr', rsMode = S.mode === 'look' && S.lookTab === 'rs';
   if (!typing) $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample)
-    : `<div class="subtabs" role="group" aria-label="查商品功能"><button type="button" data-lt="info" aria-pressed="${!prMode}">查商品・展示品</button><button type="button" class="pr" data-lt="pr" aria-pressed="${prMode}">公關品撿貨</button></div>` + (prMode ? viewPr(p) : viewLook(p));
+    : `<div class="subtabs" role="group" aria-label="查商品功能"><button type="button" data-lt="info" aria-pressed="${!prMode && !rsMode}">查商品・展示品</button><button type="button" class="pr" data-lt="pr" aria-pressed="${prMode}">公關品撿貨</button><button type="button" class="rs" data-lt="rs" aria-pressed="${rsMode}">補貨上架</button></div>` + (prMode ? viewPr(p) : rsMode ? viewRs(p) : viewLook(p));
   $('sidebox').classList.toggle('prside', prMode);
+  $('scan').placeholder = rsMode ? '輸入箱號（例如 44）或掃商品條碼' : '掃描或輸入條碼、品名';
   if (prMode) { prSide(); return; }
+  if (rsMode) { rsSide(); return; }
   $('sidetitle').textContent = '點貨總覽（掃到 vs 櫃單）';
   $('sum').hidden = false; document.querySelector('.lt').hidden = false;
   const n = Object.values(S.box).reduce((a, q) => a + q, 0);
@@ -1150,7 +1245,9 @@ document.addEventListener('click', e => {
   const k = e.target.closest('[data-k]'); if (k && byKey[k.dataset.k]) { pick(byKey[k.dataset.k]); return; }
   const b = e.target.closest('[data-b]'); if (b) { S.brand = b.dataset.b; S.cur = null; saveUI(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
-  const lt = e.target.closest('[data-lt]'); if (lt) { S.lookTab = lt.dataset.lt; saveUI(); render(); msg(S.lookTab === 'pr' ? '公關品撿貨：掃到的商品會記成公關品（不是點貨）' : '查商品：掃碼看商品資料、登記展示品', 'info'); focusScan(); return; }
+  const rb = e.target.closest('[data-rsbox]'); if (rb) { S.rsBox = rb.dataset.rsbox; rsArm = ''; saveUI(); render(); window.scrollTo({top:0, behavior:'smooth'}); return; }
+  const ra = e.target.closest('[data-rs]'); if (ra) { const no = ra.dataset.no; if (ra.dataset.rs === 'undo' && rsArm !== no) { rsArm = no; render(); return; } rsArm = ''; rsDo(no, ra.dataset.rs); return; }
+  const lt = e.target.closest('[data-lt]'); if (lt) { S.lookTab = lt.dataset.lt; saveUI(); render(); msg(S.lookTab === 'pr' ? '公關品撿貨：掃到的商品會記成公關品（不是點貨）' : S.lookTab === 'rs' ? '補貨上架：輸入箱號後按 Enter；整箱補完才登記' : '查商品：掃碼看商品資料、登記展示品', 'info'); focusScan(); return; }
   const pvb = e.target.closest('[data-pv]'); if (pvb) { S.prView = pvb.dataset.pv; saveUI(); render(); return; }
   const prb = e.target.closest('[data-pr]'); if (prb && byKey[S.cur]) { prScan(byKey[S.cur], +prb.dataset.pr); return; }
   const t = e.target.closest('[data-t]'); if (t) { S.type = t.dataset.t; saveUI(); render(); msg(S.type === 'g' && catBrand(S.brand) ? '大貨（自動）：只有一種類別的商品會自動歸類，其他記為大貨' : '之後每掃一次記為「' + TN[S.type] + '」', 'info'); focusScan(); return; }
