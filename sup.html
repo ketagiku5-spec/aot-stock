@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>督導點收簽核｜快閃店倉儲小幫手</title>
 <style>
+table.corr td{font-size:13px}table.rs.corr th,table.rs.corr td{text-align:left}table.rs.corr td:nth-child(n+7):nth-child(-n+9),table.rs.corr th:nth-child(n+7):nth-child(-n+9){text-align:right}
 .rstabs{display:flex;gap:8px;margin:10px 0}.rstabs button{flex:1;padding:12px;border-radius:12px;border:2px solid #ccc;background:#fff;font-weight:800;font-size:16px;cursor:pointer}
 .rstabs button[aria-pressed=true]{background:#1F6F4A;border-color:#1F6F4A;color:#fff}
 .rsk{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}.rsk div{flex:1;min-width:130px;background:#E6F4EC;border-radius:12px;padding:10px 12px}.rsk b{display:block;font-size:26px}
@@ -270,6 +271,8 @@ function draw(){
     </div>`).join('') || '<p class="empty">沒有差異品項</p>'}</div>
     <p class="hint">「差異」是這個品項到目前為止的累計實收和應到數量相比。登記的瑕疵算在大貨裡，不另外扣。布丁狗另外分大貨、備品、展示品、瑕疵品四類，各類件數不同也算差異。</p>` : '<p class="empty">這一天沒有點貨掃描紀錄。</p>';
 
+  const cl = r.corr || [];
+  const corr = cl.length ? `<div class="rswrap"><table class="rs corr"><thead><tr><th>時間</th><th>來源</th><th>修改人</th><th>箱號</th><th>品名</th><th>類別</th><th>原</th><th>改為</th><th>差異</th><th>原因</th></tr></thead><tbody>${cl.map(c => `<tr><td>${esc(c.t)}</td><td><span class="tag ${c.src === '現場修改' ? '' : 'post'}">${esc(c.src)}</span></td><td>${esc(c.who)}</td><td>${esc(c.no || '—')}</td><td class="l">${esc(c.n)}</td><td>${esc(c.type)}</td><td>${c.from === '' ? '' : fmt(c.from)}</td><td>${c.to === '' ? '' : fmt(c.to)}</td><td><b>${c.diff > 0 ? '+' : ''}${fmt(c.diff)}</b></td><td class="l">${esc(c.reason)}${c.pdf ? '<br><small>外箱單已重新產生</small>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">這一天沒有更正。</p>';
   const defects = r.defects.length ? `<div class="cards">${r.defects.map(d => `<div class="card"><div class="top"><span>${esc(d.n)}<span class="tag ${d.stage.indexOf('點收後') === 0 ? 'post' : ''}">${esc(d.stage.indexOf('點收後') === 0 ? '點收後發現' : '點收時')}</span></span><span>${d.q} 件</span></div>
       <div>${esc(d.r)}${d.note ? '：' + esc(d.note) : ''}</div>
       <div class="hint">${esc(d.t)}・${esc(d.who)}・照片 ${d.ph} 張・公司判定：${esc(d.judge || '待判定')}</div></div>`).join('')}</div>` : '<p class="empty">這一天沒有瑕疵登記。</p>';
@@ -282,6 +285,7 @@ function draw(){
     `<h2 class="sec">點收明細 <small>${esc(r.brand === '巨人' ? '進擊的巨人' : r.brand)}・${esc(r.date)}</small></h2>${items}` +
     `<h2 class="sec">瑕疵紀錄 <small>含點收後才發現的瑕疵</small></h2>${defects}` +
     `<h2 class="sec">箱入數不符的箱子</h2>${boxes}` +
+    `<h2 class="sec">更正紀錄 <small>現場修改已點完的箱子、後台更正；數字已算進上面的明細</small></h2>${corr}` +
     `<h2 class="sec">簽核紀錄</h2>${signs}`;
 
   $('noteneed').textContent = t.diffItems ? '（有差異品項，必填）' : '（選填）';

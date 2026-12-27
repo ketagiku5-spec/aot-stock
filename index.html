@@ -106,6 +106,17 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .bats{margin:8px 0 0;padding:8px 12px;background:var(--panel);border-radius:10px;font-size:13px;color:var(--soft);list-style:none}
 .bats li{margin:2px 0}
 /* 公關品撿貨：紫色，和點貨分開 */
+
+.linkbtn{border:0;background:none;color:#B4610B;text-decoration:underline;font-weight:700;cursor:pointer;padding:0 4px}
+.fixbtn{display:block;width:100%;margin-top:14px;padding:12px;border-radius:12px;border:1.5px dashed var(--line);background:transparent;font-weight:800;font-size:15px;cursor:pointer;color:var(--ink)}
+.fixcard{border:2px solid #B4610B;border-radius:16px;padding:16px;background:#FFF8EE}
+.fixcard h2{margin:0 0 6px;font-size:20px}.fixcard .row{display:flex;gap:8px;margin:10px 0}.fixcard .row input{flex:1;font-size:20px;padding:10px;border-radius:10px;border:1.5px solid var(--line)}
+.fixcard table{width:100%;border-collapse:collapse;margin:8px 0;font-size:15px}.fixcard th,.fixcard td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+.fixcard td.q{white-space:nowrap}.fixcard td.q input{width:64px;font-size:18px;padding:6px;text-align:center;border-radius:8px;border:1.5px solid var(--line)}
+.fixcard td.q button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer}
+.fixcard .chg{color:#B4610B;font-weight:800}.fixcard textarea{width:100%;min-height:64px;font-size:16px;padding:8px;border-radius:10px;border:1.5px solid var(--line);box-sizing:border-box}
+.fixcard .sum{background:#fff;border:1px solid #E8C08A;border-radius:10px;padding:8px 10px;margin:8px 0}
+.fixcard .go{width:100%;min-height:52px;font-size:18px;margin-top:10px}.fixcard .lock{background:#FDECEC;border:1px solid #E5A1A1;border-radius:10px;padding:8px 10px;font-weight:700}
 :root{--pr:#6B3FA0;--prbg:#F1EAFB;--rs:#1F6F4A;--rsbg:#E6F4EC}
 .subtabs button.rs[aria-pressed=true]{background:var(--rs);border-color:var(--rs)}
 .rshead{background:var(--rs);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
@@ -355,7 +366,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-27c</span>
+        <span class="hint" style="align-self:center">版本 2026-12-27d</span>
       </div>
     </aside>
   </section>
@@ -588,6 +599,21 @@ function practiceApi(body){
     LS('prsboxes', bx);
     return {ok:true, acked, rsRejected:rej, state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}, rs:{boxes:bx}})};
   }
+  if (body.box && body.box.no) { const d = body.box, pb = LS('pboxes') || {}; pb[d.no] = {brand:d.brand, who:d.who, at:(d.at || stamp()).slice(5, 16), items:(d.items || []).map(x => ({i:x.i, g:x.g || 0, s:x.s || 0, v:x.v || 0, x:x.x || 0}))}; LS('pboxes', pb); }
+  if (body.action === 'boxget') {
+    const b = (LS('pboxes') || {})[body.no];
+    if (!b || b.brand !== body.brand) { const e = new Error('查無 ' + body.no + '，要已經按「這箱點完」、有箱號的箱子才能修改'); e.server = true; throw e; }
+    const items = b.items.filter(x => x.g + x.s + x.v + x.x > 0).map(x => Object.assign({n:(byKey[b.brand + '|' + x.i] || {}).n}, x));
+    return {ok:true, box:{no:body.no, brand:b.brand, who:b.who, at:b.at, items, total:items.reduce((a, x) => a + x.g + x.s + x.v + x.x, 0), cat:P.some(p => p.brand === b.brand && p.cat), locked:'', restocked:'', fixes:b.fixes || 0}};
+  }
+  if (body.action === 'boxfix') {
+    const d = body.fix, pb = LS('pboxes') || {}, b = pb[d.no];
+    if (!b) { const e = new Error('查無這個箱號'); e.server = true; throw e; }
+    const old = {}; b.items.forEach(x => { old[x.i] = x; });
+    d.items.forEach(x => { const o = old[x.i] || {g:0, s:0, v:0, x:0}, k = d.brand + '|' + x.i, t = st.totals[k] || [0, 0]; ['g','s','v','x'].forEach((ty, j) => { const q = (x[ty] || 0) - (o[ty] || 0); if (!q) return; while (t.length <= j) t.push(0); t[j] = Math.max(0, t[j] + q); b.fixes = (b.fixes || 0) + 1; }); st.totals[k] = t; });
+    b.items = d.items.map(x => ({i:x.i, g:x.g || 0, s:x.s || 0, v:x.v || 0, x:x.x || 0})); LS('pboxes', pb); LS('pserver', st);
+    return {ok:true, total:b.items.reduce((a, x) => a + x.g + x.s + x.v + x.x, 0), state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}, rs:{boxes:LS('prsboxes') || {}}})};
+  }
   if (body.action === 'boxno') { const c = (LS('pboxseq') || 0) + 1; LS('pboxseq', c); return {ok:true, no:'練-' + String(c).padStart(3, '0')}; }
   if (body.box) { const d = body.box; lg.boxes.push({at:d.at, brand:d.brand, who:d.who, no:d.no, total:d.total, content:d.content, result:d.result, ph:(d.photos || []).length}); if (lg.boxes.length > 5000) lg.boxes = lg.boxes.slice(-5000); LS('plog', lg); }
   if (body.show) { const d = body.show, k = d.brand + '|' + d.i, o = st.shows[k] || {g:0, s:0, d:0, c:0, list:[]}; if (!o.list.some(x => x.id === d.id)) { o[d.src] += d.qty; o.list.push({id:d.id, at:d.at.slice(0, 16), src:d.src, q:d.qty, who:d.who, place:d.place}); o.list = o.list.slice(-8); } st.shows[k] = o; }
@@ -727,6 +753,11 @@ function find(q, fromKeyboard){
     const p = byB[S.brand + '|' + q] || Object.values(byB).find(x => x.b === q);
     if (!p) { beep(false); msg('查無此條碼：' + q + '。這不是' + S.brand + '的商品，請放旁邊另外處理。', 'err'); return; }
     if (p.brand !== S.brand) { beep(false); msg(p.n + ' 是「' + p.brand + '」的商品，請先切換品牌。', 'err'); return; }
+    if (S.mode === 'recv' && FX.open) {
+      if (!FX.box || FX.box.locked || FX.box.restocked) { beep(false); msg('請先輸入要修改的箱號。', 'err'); return; }
+      if (!FX.edit[p.i]) FX.edit[p.i] = {g:0, s:0, v:0, x:0};
+      beep(true); msg('已加入：' + p.n + '，請填這箱實際的件數。', 'info'); render(); return;
+    }
     if (S.mode === 'recv') {
       if (S.flow) { beep(false); msg(flowWait(), 'err'); window.scrollTo({top:0, behavior:'smooth'}); return; }
       if (S.ended) { S.ended = false; S.done = []; saveUI(); }
@@ -868,7 +899,7 @@ function sampleNeed(f){ return (f.items || []).map(x => byKey[S.brand + '|' + x.
 function endCard(){
   const up = id => Q.boxups.some(x => x.id === id);
   return `<div class="flow end"><b>本次清點已結束：共 ${S.done.length} 箱</b>
-    <ul class="donelist">${S.done.map(d => `<li><span>箱號 <b>${esc(d.no)}</b>・${d.n} 件・${d.kind === 'ok' ? (d.res === '未知' ? '未比對（無箱入規格）' : '相符') : '不符（已註記）'}</span><span class="${up(d.id) ? 'wait' : 'okc'}">${up(d.id) ? '上傳中' : '✓ 已上傳'}</span></li>`).join('')}</ul>
+    <ul class="donelist">${S.done.map(d => `<li><span>箱號 <b>${esc(d.no)}</b> <button type="button" class="linkbtn" data-fixopen="${esc(d.no)}">修改</button>・${d.n} 件・${d.kind === 'ok' ? (d.res === '未知' ? '未比對（無箱入規格）' : '相符') : '不符（已註記）'}</span><span class="${up(d.id) ? 'wait' : 'okc'}">${up(d.id) ? '上傳中' : '✓ 已上傳'}</span></li>`).join('')}</ul>
     <p class="hint">請等右上角顯示「已同步」再關網頁，然後請督導簽核。要再點新的一批，直接掃商品或按下面按鈕。</p>
     <div class="dbtns"><button type="button" class="go" id="newcount">開始新的清點</button></div></div>`;
 }
@@ -891,8 +922,79 @@ function startFlow(kind, chk, n, content){
   saveUI(); render(); window.scrollTo({top:0, behavior:'smooth'});
   if (kind === 'ok') getNo();
 }
+
+// ---------------- 修改已點完的箱子（要連網：數字以後台為準）
+const BOXP = {'巨人': '巨', '布丁狗': '布'};
+let FX = {open:false, no:'', box:null, edit:{}, add:'', busy:false, err:''};
+const fxTypes = () => FX.box && FX.box.cat ? CATS : ['g', 's'];
+function fxNorm(q){ const pre = PRACTICE ? '練' : BOXP[S.brand] || ''; const m = String(q).trim().match(new RegExp('^(?:' + pre + '\\s*-?\\s*)?(\\d{1,4})$')); return m ? pre + '-' + m[1].padStart(3, '0') : String(q).trim(); }
+function fxOpen(no){ FX = {open:true, no:no || '', box:null, edit:{}, add:'', busy:false, err:''}; render(); if (no) fxLoad(no); else setTimeout(() => { const e = $('fxno'); e && e.focus(); }, 50); }
+async function fxLoad(no){
+  try { document.activeElement && document.activeElement.blur(); } catch(e) {}
+  FX.no = fxNorm(no); FX.busy = true; FX.err = ''; FX.box = null; render();
+  if (!navigator.onLine && !PRACTICE) { FX.busy = false; FX.err = '修改箱子要連上網路才能用（數字要以後台為準）。'; render(); return; }
+  try {
+    const j = await api({action:'boxget', brand:S.brand, no:FX.no});
+    FX.box = j.box; FX.edit = {};
+    j.box.items.forEach(x => { FX.edit[x.i] = {g:x.g, s:x.s, v:x.v || 0, x:x.x || 0}; });
+  } catch(e) { FX.err = e.message === 'PIN' ? '密碼失效，請按「重新設定連線」' : e.message; }
+  FX.busy = false; render();
+}
+function fxOrig(i){ const x = FX.box && FX.box.items.find(y => y.i === i); return x ? {g:x.g, s:x.s, v:x.v || 0, x:x.x || 0} : {g:0, s:0, v:0, x:0}; }
+function fxChanges(){
+  const out = [];
+  Object.keys(FX.edit).map(Number).forEach(i => { const o = fxOrig(i), e = FX.edit[i]; CATS.forEach(t => { if ((e[t] || 0) !== (o[t] || 0)) out.push({i, t, from:o[t] || 0, to:e[t] || 0}); }); });
+  return out;
+}
+function viewFix(){
+  const b = FX.box, ty = fxTypes();
+  const head = `<div class="fixcard"><h2>修改已點完的箱子</h2><p class="hint" style="margin:0">已經按「這箱點完」、上傳外箱照的箱子點錯了，在這裡改成正確的數量。改完會記在「更正紀錄」，外箱單 PDF 會重新產生並附上修改紀錄，督導頁看得到。</p>
+    <div class="row"><input id="fxno" inputmode="numeric" placeholder="輸入箱號，例如 ${PRACTICE ? '練' : BOXP[S.brand] || ''}-012 或 12" value="${esc(FX.no)}" aria-label="箱號"><button type="button" class="go" id="fxget" style="flex:0 0 110px;width:auto;margin-top:0;min-height:0" ${FX.busy ? 'disabled' : ''}>查詢</button></div>`;
+  let body = '';
+  if (FX.busy && !b) body = '<p>讀取中…</p>';
+  else if (FX.err && !b) body = `<p class="lock">${esc(FX.err)}</p>`;
+  else if (b) {
+    const stop = b.locked || b.restocked;
+    const ids = Object.keys(FX.edit).map(Number);
+    const rows = ids.map(i => { const n = (byKey[S.brand + '|' + i] || {}).n || '項次 ' + i, o = fxOrig(i);
+      return `<tr><td>${esc(n)}</td>${ty.map(t => `<td class="q"><button type="button" data-fxa="${i}|${t}|-1" ${stop ? 'disabled' : ''} aria-label="${TN[t]}減 1">−</button> <input class="fxin" inputmode="numeric" data-fxs="${i}|${t}" value="${FX.edit[i][t] || 0}" ${stop ? 'disabled' : ''} aria-label="${esc(n)} ${TN[t]}"> <button type="button" data-fxa="${i}|${t}|1" ${stop ? 'disabled' : ''} aria-label="${TN[t]}加 1">＋</button>${(FX.edit[i][t] || 0) !== (o[t] || 0) ? `<div class="chg">原 ${o[t] || 0}</div>` : ''}</td>`).join('')}</tr>`; }).join('');
+    const ch = fxChanges();
+    const newTot = ids.reduce((a, i) => a + CATS.reduce((c, t) => c + (FX.edit[i][t] || 0), 0), 0);
+    const opts = brandP().filter(p => !FX.edit[p.i]).map(p => `<option value="${p.i}">${esc(p.n)}</option>`).join('');
+    body = `<p style="margin:6px 0"><b>${esc(b.no)}</b>・${esc(b.who)} ${esc(b.at)} 點完・原本 ${b.total} 件${b.fixes ? `・已修改過 ${b.fixes} 筆` : ''}</p>
+      ${stop ? `<p class="lock">${esc(b.locked || b.restocked)}</p>` : ''}
+      <table><thead><tr><th>品名</th>${ty.map(t => `<th>${TN[t]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+      ${stop ? '' : `<div class="row"><select id="fxadd" style="flex:1;font-size:16px;padding:8px;border-radius:10px"><option value="">＋ 這箱還有別的品項（拿錯、掃錯品項時用）</option>${opts}</select></div>
+      <p class="hint" style="margin:4px 0">掃錯品項：把錯的那項改成 0，再加入正確的品項。也可以直接掃商品條碼加入。</p>
+      <div class="sum">${ch.length ? `改完這箱共 <b>${newTot}</b> 件（原 ${b.total}）：<br>${ch.map(c => `${esc((byKey[S.brand + '|' + c.i] || {}).n || c.i)} ${TN[c.t]} ${c.from} → <b>${c.to}</b>`).join('<br>')}` : '還沒有修改。'}</div>
+      <label for="fxwhy"><b>修改原因（必填）</b></label><textarea id="fxwhy" class="fxin" placeholder="例如：重複掃了 1 件；有 2 件是備品不是大貨">${esc(FX.why || '')}</textarea>
+      <p class="hint" style="margin:4px 0">修改人：${esc(S.who || '（請先在右上角輸入名字）')}</p>
+      ${FX.err ? `<p class="lock">${esc(FX.err)}</p>` : ''}
+      <button type="button" class="go" id="fxsend" ${FX.busy || !ch.length ? 'disabled' : ''}>${FX.busy ? '送出中…' : '確認修改'}</button>`}`;
+  }
+  return head + body + `<button type="button" class="fixbtn" id="fxclose">關閉，回到點貨</button></div>`;
+}
+async function fxSend(){
+  const ch = fxChanges(), why = ($('fxwhy') || {}).value || FX.why || '';
+  FX.why = why;
+  if (!S.who) { FX.err = '請先在右上角輸入你的名字。'; render(); $('who').focus(); return; }
+  if (why.trim().length < 2) { FX.err = '請寫修改原因。'; render(); $('fxwhy') && $('fxwhy').focus(); return; }
+  if (!ch.length) return;
+  if (!navigator.onLine && !PRACTICE) { FX.err = '沒有網路，請連上網路再送出。'; render(); return; }
+  FX.busy = true; FX.err = ''; render();
+  const items = Object.keys(FX.edit).map(Number).map(i => Object.assign({i}, FX.edit[i]));
+  try {
+    const j = await api({action:'boxfix', fix:{id:FX.fid || (FX.fid = uid()), brand:S.brand, no:FX.box.no, who:S.who, dev:S.dev, reason:why.trim(), items}});
+    if (j.state) { server = j.state; LS('server', server); }
+    beep(true); msg(`${FX.box.no} 已修改${j.total !== undefined ? '，這箱現在 ' + j.total + ' 件' : ''}。${j.pdf ? '外箱單已重新產生。' : ''}請把外箱上手寫的件數也改掉。`, 'ok');
+    const no = FX.box.no; FX.fid = ''; FX.why = '';
+    await fxLoad(no);
+  } catch(e) {
+    FX.busy = false; FX.err = e.message === 'PIN' ? '密碼失效，請按「重新設定連線」' : '沒有修改成功：' + e.message; render();
+  }
+}
 function viewRecv(p, bump, callSample){
-  if (!p) return `${S.ended ? endCard() : ''}<div class="card">${typeBtns()}<div class="empty" style="margin-top:12px"><b>拆箱後開始掃</b>掃到第一件商品，這裡就會出現累計數量</div>${boxList()}</div>`;
+  if (!p) return `${S.ended ? endCard() : ''}<div class="card">${typeBtns()}<div class="empty" style="margin-top:12px"><b>拆箱後開始掃</b>掃到第一件商品，這裡就會出現累計數量</div>${boxList()}<button type="button" class="fixbtn" data-fixopen="">✎ 修改已點完的箱子</button></div>`;
   const c = cnt(p), t = tot(p), st = status(p), max = Math.max(p.eq, t, 1), lt = S.lastAdd?.k === key(p) ? S.lastAdd.t : S.type, di = defInfo(p);
   return `${S.ended ? endCard() : ''}<div class="card">
     <div class="pname">${esc(p.n)}</div>
@@ -914,7 +1016,7 @@ function viewRecv(p, bump, callSample){
         <p class="hint" style="margin:0">掃成大貨其實是${p.cat ? '別的類別' : '備品'}：大貨減、${p.cat ? '那一類' : '備品'}加。沒有條碼的商品：直接填這箱的件數。全部人合計：${(p.cat ? CATS : ['g','s']).map(t => TN[t] + ' ' + c[t]).join('・')}</p>
       </div>
     </details>
-    ${boxList()}</div>`;
+    ${boxList()}<button type="button" class="fixbtn" data-fixopen="">✎ 修改已點完的箱子</button></div>`;
 }
 let cancelArm = null, cancelTimer = 0;
 // 公關品撿貨頁：和點貨分開，只在「掃碼查商品」裡
@@ -1057,7 +1159,8 @@ function render(bump, callSample){
   if (!has) return;
   document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.id === 'mode-' + S.mode));
   const p = byKey[S.cur]?.brand === S.brand ? byKey[S.cur] : null;
-  const ae = document.activeElement, typing = ae && ae.classList?.contains('adjin') && $('main').contains(ae);
+  const ae = document.activeElement, typing = ae && (ae.classList?.contains('adjin') || ae.classList?.contains('fxin') || ae.id === 'fxno') && $('main').contains(ae);
+  if (S.mode === 'recv' && FX.open) { if (!typing) $('main').innerHTML = viewFix(); return; }
   const prMode = S.mode === 'look' && S.lookTab === 'pr', rsMode = S.mode === 'look' && S.lookTab === 'rs';
   if (!typing) $('main').innerHTML = S.mode === 'recv' ? viewRecv(p, bump, callSample)
     : `<div class="subtabs" role="group" aria-label="查商品功能"><button type="button" data-lt="info" aria-pressed="${!prMode && !rsMode}">查商品・展示品</button><button type="button" class="pr" data-lt="pr" aria-pressed="${prMode}">公關品撿貨</button><button type="button" class="rs" data-lt="rs" aria-pressed="${rsMode}">補貨上架</button></div>` + (prMode ? viewPr(p) : rsMode ? viewRs(p) : viewLook(p));
@@ -1245,6 +1348,11 @@ document.addEventListener('click', e => {
   const k = e.target.closest('[data-k]'); if (k && byKey[k.dataset.k]) { pick(byKey[k.dataset.k]); return; }
   const b = e.target.closest('[data-b]'); if (b) { S.brand = b.dataset.b; S.cur = null; saveUI(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; saveUI(); render(); return; }
+  const fo = e.target.closest('[data-fixopen]'); if (fo) { fxOpen(fo.dataset.fixopen); window.scrollTo({top:0, behavior:'smooth'}); return; }
+  if (e.target.id === 'fxclose') { FX.open = false; render(); focusScan(); return; }
+  if (e.target.id === 'fxget') { const v = ($('fxno') || {}).value || ''; if (v.trim()) fxLoad(v); return; }
+  if (e.target.id === 'fxsend') { fxSend(); return; }
+  const fa = e.target.closest('[data-fxa]'); if (fa) { const [i, t, d] = fa.dataset.fxa.split('|'); const o = FX.edit[i]; if (o) { o[t] = Math.max(0, (o[t] || 0) + Number(d)); FX.err = ''; FX.why = ($('fxwhy') || {}).value ?? FX.why; render(); } return; }
   const rb = e.target.closest('[data-rsbox]'); if (rb) { S.rsBox = rb.dataset.rsbox; rsArm = ''; saveUI(); render(); window.scrollTo({top:0, behavior:'smooth'}); return; }
   const ra = e.target.closest('[data-rs]'); if (ra) { const no = ra.dataset.no; if (ra.dataset.rs === 'undo' && rsArm !== no) { rsArm = no; render(); return; } rsArm = ''; rsDo(no, ra.dataset.rs); return; }
   const lt = e.target.closest('[data-lt]'); if (lt) { S.lookTab = lt.dataset.lt; saveUI(); render(); msg(S.lookTab === 'pr' ? '公關品撿貨：掃到的商品會記成公關品（不是點貨）' : S.lookTab === 'rs' ? '補貨上架：輸入箱號後按 Enter；整箱補完才登記' : '查商品：掃碼看商品資料、登記展示品', 'info'); focusScan(); return; }
@@ -1288,6 +1396,18 @@ function setCount(inp){
   msg(`${p.n} 這箱${TN[t]}改成 ${v} 件（${v > have ? '+' : '−'}${Math.abs(v - have)}）　${boxTxt(p)}・${status(p)[1]}`, 'info');
 }
 document.addEventListener('change', e => { if (e.target.classList?.contains('adjin')) setCount(e.target); });
+// 修改箱子：數字欄改完（離開欄位）才重畫；原因欄只記住文字
+document.addEventListener('input', e => { if (e.target.id === 'fxwhy') FX.why = e.target.value; });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset?.fxs) { const [i, k] = t.dataset.fxs.split('|'); const v = Math.max(0, Math.min(99999, Math.round(Number(String(t.value).replace(/[^\d]/g, '')) || 0))); if (FX.edit[i]) FX.edit[i][k] = v; FX.err = ''; t.blur(); render(); }
+  if (t.id === 'fxadd' && t.value) { FX.edit[Number(t.value)] = {g:0, s:0, v:0, x:0}; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'fxno') { e.preventDefault(); if (e.target.value.trim()) fxLoad(e.target.value); }
+  else if (e.target.dataset?.fxs) { e.preventDefault(); e.target.blur(); }
+});
 document.addEventListener('change', async e => {
   if (e.target.id !== 'bfile') return;
   const f = e.target.files[0]; if (!f) return;
@@ -1472,7 +1592,7 @@ if (PRACTICE) {
   let parmed = false;
   $('preset').addEventListener('click', e => {
     if (!parmed) { parmed = true; e.target.textContent = '再按一次確認清除'; setTimeout(() => { parmed = false; e.target.textContent = '清除練習資料'; }, 3000); return; }
-    ['pserver','queue','ui','server','plog','signs','pboxseq'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
+    ['pserver','queue','ui','server','plog','signs','pboxseq','pboxes','prsboxes'].forEach(k => { try { localStorage.removeItem('stockp.' + k); } catch(_) {} });
     location.reload();
   });
 }
