@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-28b</span>
+        <span class="hint" style="align-self:center">版本 2026-12-28c</span>
       </div>
     </aside>
   </section>
@@ -551,7 +551,7 @@ function sampleBox(p){
 }
 function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand + '|' + s.i === k).pop(); return q ? q.v : !!(server.samples || {})[k]; }
 function defInfo(p){
-  const k = key(p), o = Object.assign({n:0, q:0, r:[], pq:0}, (server.defects || {})[k] || {});
+  const k = key(p), o = Object.assign({n:0, q:0, r:[], pq:0, b:[]}, (server.defects || {})[k] || {});
   o.r = o.r.slice();
   Q.defects.forEach(d => { if (d.brand + '|' + d.i === k) { o.n++; o.q += d.qty; if (d.stage === 'post') o.pq += d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); } });
   return o;
@@ -1013,7 +1013,7 @@ function viewRecv(p, bump, callSample){
     <div class="bar" aria-hidden="true">${(p.cat ? CATS : ['g','s']).map(k => `<i class="${k}" style="width:${c[k]/max*100}%"></i>`).join('')}</div>
     ${p.cat ? catPanel(p, lt) + (di.q ? `<div class="nums"><div class="dn"><span>大貨其中瑕疵（登記）</span><strong>${di.q}</strong></div></div>` : '')
       : `<div class="nums"><div><span>大貨</span><strong>${c.g}</strong></div><div><span>備品</span><strong>${c.s}</strong></div><div class="dn"><span>其中瑕疵</span><strong>${di.q}</strong></div></div>`}
-    ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}</div>` : ''}
+    ${di.n ? `<div class="dnote">瑕疵紀錄 ${di.n} 筆（${di.q} 件）：${esc(di.r.join('、'))}${(di.b || []).length ? `<br>點收箱號：${esc(di.b.join('、'))}（瑕疵已抽出另外放）` : ''}</div>` : ''}
     <div style="margin-top:14px">${typeBtns()}</div>
     ${sampleBox(p)}
     <details class="more" ${S.moreOpen ? 'open' : ''}><summary>數量不對？在這裡修正</summary>
@@ -1138,7 +1138,7 @@ function viewLook(p){
     <dt>已掃點貨</dt><dd>${catRows(p).map(r => TN[r.t] + ' ' + r.g + '/' + r.e).join('・') || '尚未點'}（${esc(st[1])}）</dd>`
     : `<dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
     <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd>`}<dt>大貨樣</dt><dd>${sampled(p) ? esc(sampleText(p)) : !p.sq ? '不用撿' : (p.eq ? (status(p)[0] === 'ok' ? '已點齊，尚未登記撿取' : '尚未點齊') : '—')}</dd>
-    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) : '無'}</dd>
+    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) + ((di.b || []).length ? '；點收箱號 ' + esc(di.b.join('、')) : '') : '無'}</dd>
     <dt>展示品</dt><dd>${si.n ? ['o','g','s','d','c'].filter(t => si[t]).map(t => SRC[t] + ' ' + si[t]).join('・') + ' 件' : '尚未登記'}</dd></dl>
     <div class="postbox"><button type="button" class="bshow" id="showbtn">展示品登記</button>
       <p class="hint">拿商品出來展示時登記來源並拍展示照，資料會同步到現場的展示品來源登記表。</p>
