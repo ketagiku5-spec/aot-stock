@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-28d</span>
+        <span class="hint" style="align-self:center">版本 2026-12-28e</span>
       </div>
     </aside>
   </section>
@@ -505,7 +505,7 @@ function catRows(p){
   const c = cnt(p);
   return CATS.filter(t => p.cat[t] || c[t]).map(t => {
     const e = p.cat[t] || 0, g = c[t];
-    const st = !e ? ['bad', '不在應到清單（多 ' + g + '）'] : g === e ? ['ok', '相符'] : g > e ? ['bad', '多 ' + (g - e)] : [g ? 'mid' : 'todo', g ? '還差 ' + (e - g) : '未點'];
+    const st = !e ? (p.tbd && !p.eq ? ['mid', '已點 ' + g + '（應到待確認）'] : ['bad', '不在應到清單（多 ' + g + '）']) : g === e ? ['ok', '相符'] : g > e ? ['bad', '多 ' + (g - e)] : [g ? 'mid' : 'todo', g ? '還差 ' + (e - g) : '未點'];
     return {t, e, g, st};
   });
 }
@@ -570,6 +570,7 @@ function showInfo(p){
 }
 function status(p){
   const t = tot(p);
+  if (!p.eq && p.tbd) return t ? ['mid','已點 ' + t + '（應到待確認）'] : ['todo','未點（應到待確認）'];
   if (!p.eq) return t ? ['bad','不在本批櫃單'] : ['na','本批未到貨'];
   if (!t) return ['todo','未點'];
   if (p.cat) {
@@ -777,7 +778,7 @@ function find(q, fromKeyboard){
       add(p, 1, ty); const s = status(p);
       const callSample = s[0] === 'ok' && before !== 'ok' && p.sq && !sampled(p);   // 剛好點齊的那一下才提醒；多出來的在商品卡上撿
       render(true, callSample);
-      if (!p.eq) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
+      if (!p.eq && !p.tbd) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
       else if (callSample) { beep(true); msg(`${p.n} 已全部點齊！這箱掃完按「這箱點完」，收尾時再登記撿大貨樣。`, 'ok'); }
       else if (p.cat && !p.cat[ty]) { beep(false); msg(`${p.n}：這項沒有應到「${TN[ty]}」，已照實記錄為${TN[ty]}。請確認是否拿錯箱或切錯模式（可在「數量不對？」修正）。`, 'err'); }
       else if (p.cat) { const r = catRows(p).find(x => x.t === ty); beep(s[0] !== 'bad'); msg(`${p.n} ${TN[ty]} +1${auto ? '（這項只有' + TN[ty] + '，已自動歸類）' : ''}　這箱 ${boxN(p)} 件｜${TN[ty]}全部合計 ${r.g} / ${r.e}・${r.st[1]}`, s[0] === 'ok' ? 'ok' : s[0] === 'bad' ? 'err' : 'info'); }
@@ -849,7 +850,7 @@ function typeBtns(){
 // 分類點收的品項卡：各類別應到／實收、到貨批次
 function catPanel(p, lt){
   const rows = catRows(p);
-  return `<div class="cats" aria-label="這項的類別">${catChips(p) || '<span class="hint">目前沒有應到數量</span>'}</div>
+  return `<div class="cats" aria-label="這項的類別">${catChips(p) || (p.tbd ? '<span class="hint">應到數量待確認：照實點完、分好大貨／備品／展示品／瑕疵品即可</span>' : '<span class="hint">目前沒有應到數量</span>')}</div>
     <table class="ctab"><tr><th>類別</th><th style="text-align:right">實收 / 應到</th><th>狀態</th></tr>
     ${rows.map(r => `<tr class="${r.st[0]}${r.t === lt ? ' now' : ''}"><td><span class="chip ${r.t}">${TN[r.t]}</span></td><td class="n">${r.g} <small>/ ${r.e}</small></td><td>${esc(r.st[1])}</td></tr>`).join('')}</table>
     ${(p.bat || []).length ? `<ul class="bats">${p.bat.map(b => `<li>第${esc(b.no)}批${b.day ? ' ' + esc(b.day) : ''}${b.note ? ' ' + esc(b.note) : ''}：${CATS.filter(t => b[t]).map(t => TN[t] + ' ' + b[t]).join('・')}</li>`).join('')}</ul>` : ''}`;
@@ -1010,7 +1011,7 @@ function viewRecv(p, bump, callSample){
   return `${S.ended ? endCard() : ''}<div class="card">
     <div class="pname">${esc(p.n)}</div>
     <div class="meta"><span>條碼 <b>${esc(p.b || '無條碼')}</b></span><span>外箱 <b>${esc(p.box || '—')}</b></span>${p.l ? `<span class="tag">${esc(p.l)}</span>` : ''}</div>
-    <div class="count ${bump ? 'bump' : ''}"><strong>${t}</strong><span>/ ${p.cat ? '應到' : '櫃單'} ${p.eq || '—'} 件（全部人合計）</span></div>
+    <div class="count ${bump ? 'bump' : ''}"><strong>${t}</strong><span>/ ${p.cat ? '應到' : '櫃單'} ${p.eq || (p.tbd ? '待確認' : '—')} 件（全部人合計）</span></div>
     ${S.mode === 'recv' ? `<div class="mybox">你這一箱：<b>${boxN(p)}</b> 件<small>同一品項有別人同時在點時，上面的合計會一起跳；核對這箱請看這個數字</small></div>` : ''}
     <div class="state ${st[0] === 'ok' ? 'ok' : st[0] === 'bad' ? 'bad' : 'mid'}">${esc(st[1])}${p.eb ? `・櫃單 ${p.eb} 箱` : ''}</div>
     <div class="bar" aria-hidden="true">${(p.cat ? CATS : ['g','s']).map(k => `<i class="${k}" style="width:${c[k]/max*100}%"></i>`).join('')}</div>
@@ -1137,7 +1138,7 @@ function viewLook(p){
   return `<div class="card"><div class="pname">${esc(p.n)}</div>
     <div class="meta">${p.l ? `<span class="tag">${esc(p.l)}</span>` : '<span>不限購</span>'}</div>
     <dl class="info"><dt>售價</dt><dd>${esc(p.p)}</dd><dt>國際條碼</dt><dd>${esc(p.b || '無條碼')}</dd><dt>產品編號</dt><dd>${esc(p.c)}</dd>
-    <dt>外箱標示</dt><dd>${esc(p.box || '本批未到貨')}</dd>${p.cat ? `<dt>類別</dt><dd>${catChips(p) || '目前沒有應到數量'}</dd><dt>到貨批次</dt><dd>${(p.bat || []).map(b => '第' + esc(b.no) + '批' + (b.note ? ' ' + esc(b.note) : '') + '：' + CATS.filter(t => b[t]).map(t => TN[t] + ' ' + b[t]).join('・')).join('<br>') || '—'}</dd>
+    <dt>外箱標示</dt><dd>${esc(p.box || (p.tbd ? '—' : '本批未到貨'))}</dd>${p.tbd && !p.eq ? '<dt>應到數量</dt><dd>待確認：請照實點完，公司確認應到數量後再核對</dd>' : ''}${p.cat ? `<dt>類別</dt><dd>${catChips(p) || '目前沒有應到數量'}</dd><dt>到貨批次</dt><dd>${(p.bat || []).map(b => '第' + esc(b.no) + '批' + (b.note ? ' ' + esc(b.note) : '') + '：' + CATS.filter(t => b[t]).map(t => TN[t] + ' ' + b[t]).join('・')).join('<br>') || '—'}</dd>
     <dt>已掃點貨</dt><dd>${catRows(p).map(r => TN[r.t] + ' ' + r.g + '/' + r.e).join('・') || '尚未點'}（${esc(st[1])}）</dd>`
     : `<dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
     <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd>`}<dt>大貨樣</dt><dd>${sampled(p) ? esc(sampleText(p)) : !p.sq ? '不用撿' : (p.eq ? (sampleReady(p) ? '已點齊，尚未登記撿取' : '尚未點齊') : '—')}</dd>
@@ -1147,7 +1148,7 @@ function viewLook(p){
       <p class="hint">拿商品出來展示時登記來源並拍展示照，資料會同步到現場的展示品來源登記表。</p>
       ${si.list.length ? `<ul class="showlist">${si.list.slice().reverse().map(x => `<li class="${x.wait ? 'wait' : ''}"><span>${esc(x.at.slice(5))}　${SRC[x.src]} ${x.q} 件${x.place ? '・' + esc(x.place) : ''}・${esc(x.who)}${x.wait ? '（上傳中）' : ''}</span>${x.src === 'o' ? '<span class="hint">出倉清單預先登記</span>' : `<button type="button" data-cancel="${esc(x.id)}">${cancelArm === x.id ? '確定作廢？' : '登記錯了'}</button>`}</li>`).join('')}</ul>` : ''}
     </div>
-    ${p.eq ? `<div class="postbox"><button type="button" class="bdefect" id="postdefect">登記瑕疵（點收後才發現）</button><p class="hint">上架、銷售時才發現的瑕疵用這裡登記。只做紀錄，不會改變點收的大貨數量。</p></div>` : ''}</div>`;
+    ${p.eq || p.tbd ? `<div class="postbox"><button type="button" class="bdefect" id="postdefect">登記瑕疵（點收後才發現）</button><p class="hint">上架、銷售時才發現的瑕疵用這裡登記。只做紀錄，不會改變點收的大貨數量。</p></div>` : ''}</div>`;
 }
 function render(bump, callSample){
   $('brands').innerHTML = BRANDS.map(b => `<button type="button" data-b="${b}" aria-pressed="${S.brand===b}">${b === '巨人' ? '進擊的巨人' : b}</button>`).join('');
@@ -1184,7 +1185,7 @@ function render(bump, callSample){
   const n = Object.values(S.box).reduce((a, q) => a + q, 0);
   $('binfo').innerHTML = `第 ${S.boxNo} 箱・已掃 ${n} 件<small>${esc(S.who || '請先填點貨人')}</small>`;
 
-  const all = brandP(), arrived = all.filter(p => p.eq), extra = all.filter(p => !p.eq && tot(p));
+  const all = brandP(), arrived = all.filter(p => p.eq || p.tbd), extra = all.filter(p => !p.eq && !p.tbd && tot(p));
   const done = arrived.reduce((a, p) => a + Math.min(tot(p), p.eq), 0), need = arrived.reduce((a, p) => a + p.eq, 0);
   $('prog').innerHTML = `<p>整批進度：${done.toLocaleString()} / ${need.toLocaleString()} 件（${need ? Math.floor(done / need * 100) : 0}%）</p><div class="bar"><i class="g" style="width:${need ? done / need * 100 : 0}%"></i></div>`;
   const g = {all:['本批全部', arrived.length], todo:['未點',0], mid:['點貨中',0], ok:['相符',0], bad:['有差異', extra.length]};
@@ -1193,7 +1194,7 @@ function render(bump, callSample){
   const q = $('q').value.trim();
   let rows = arrived.concat(extra).filter(p => (S.filter === 'all' || status(p)[0] === S.filter) && (!q || p.n.includes(q)));
   if (S.sort === 'd') rows = rows.slice().sort((a, b) => Math.abs(tot(b) - b.eq) * (tot(b) ? 1 : 0) - Math.abs(tot(a) - a.eq) * (tot(a) ? 1 : 0));
-  $('list').innerHTML = (rows.map(p => { const s = status(p), di = defInfo(p); return `<button type="button" class="row" data-k="${esc(key(p))}"><span class="rn">${esc(p.n)}${p.cat ? catChips(p) : ''}${di.n ? `<span class="dot">● 瑕疵 ${di.q}</span>` : ''}</span><span class="rq">${tot(p)} / ${p.eq || '—'}${p.eb ? '・' + p.eb + ' 箱' : ''}</span><span class="st ${s[0]}">${esc(s[1])}</span></button>`; }).join('') || '<p class="hint" style="padding:12px">沒有符合的品項</p>')
+  $('list').innerHTML = (rows.map(p => { const s = status(p), di = defInfo(p); return `<button type="button" class="row" data-k="${esc(key(p))}"><span class="rn">${esc(p.n)}${p.cat ? catChips(p) : ''}${di.n ? `<span class="dot">● 瑕疵 ${di.q}</span>` : ''}</span><span class="rq">${tot(p)} / ${p.eq || (p.tbd ? '待確認' : '—')}${p.eb ? '・' + p.eb + ' 箱' : ''}</span><span class="st ${s[0]}">${esc(s[1])}</span></button>`; }).join('') || '<p class="hint" style="padding:12px">沒有符合的品項</p>')
     + (S.filter === 'all' && !q && all.length > arrived.length ? `<p class="hint" style="padding:10px 12px;margin:0">另有 ${all.length - arrived.length} 項本批未到貨，仍可用上方掃碼框搜尋品名。</p>` : '');
   $('sort').value = S.sort;
 }
