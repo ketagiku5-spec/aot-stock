@@ -107,6 +107,8 @@ header{background:var(--dark);color:#f3f1ec;padding:10px clamp(14px,3vw,32px)}
 .bats li{margin:2px 0}
 /* 公關品撿貨：紫色，和點貨分開 */
 
+.shortbtn{display:block;margin-top:8px;border:1px dashed #B4610B;background:#fff;color:#B4610B;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}
+.shortconf{margin-top:8px;background:#FFF8EE;border:1px solid #E8C08A;border-radius:10px;padding:10px;font-size:14px;line-height:1.5}.shortconf input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:8px;font-size:15px}.shortconf .row{display:flex;gap:8px}.shortconf .row button{flex:1}
 .linkbtn{border:0;background:none;color:#B4610B;text-decoration:underline;font-weight:700;cursor:pointer;padding:0 4px}
 .fixbtn{display:block;width:100%;margin-top:14px;padding:12px;border-radius:12px;border:1.5px dashed var(--line);background:transparent;font-weight:800;font-size:15px;cursor:pointer;color:var(--ink)}
 .fixcard{border:2px solid #B4610B;border-radius:16px;padding:16px;background:#FFF8EE}
@@ -366,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-27d</span>
+        <span class="hint" style="align-self:center">版本 2026-12-28a</span>
       </div>
     </aside>
   </section>
@@ -516,13 +518,13 @@ function scanType(p){
 }
 function sampleText(p){ const v = (server.samples || {})[key(p)]; return typeof v === 'string' ? v : (v ? '已撿 6 件' : ''); }
 // 大貨樣一定要連線登記：後台同一品項只收第一個人，第二個人會被告知已有人撿，避免重複撿
-let claiming = '', unsampleArm = '', unsampleTimer = 0;
-async function claimSample(p, v){
+let claiming = '', unsampleArm = '', unsampleTimer = 0, shortArm = '';
+async function claimSample(p, v, short){
   if (claiming) return;
   if (!S.who) { msg('請先在上方輸入點貨人名字。', 'err'); return; }
   claiming = key(p); render();
   try {
-    const j = await api({action:'sample', sample:{id:uid(), brand:p.brand, i:p.i, v, who:S.who}});
+    const j = await api({action:'sample', sample:Object.assign({id:uid(), brand:p.brand, i:p.i, v, who:S.who, dev:S.dev}, short ? {short:true, note:short} : {})});
     if (j.state) { server = j.state; LS('server', server); }
     if (!v) msg(`已取消「${p.n}」的大貨樣登記。`, 'info');
     else if (j.taken) { beep(false); msg(`${p.n}：大貨樣已經有人登記（${j.taken}），不用再撿。`, 'info'); }
@@ -536,7 +538,13 @@ function sampleBox(p){
   if (!p.eq || !p.sq) return '';   // 大貨樣件數 0＝這項不用撿
   const note = p.sn ? `<b class="snote">另外：${esc(p.sn)}</b>` : '';
   if (sampled(p)) return `<div class="sample done"><span>${esc(sampleText(p))}${note}</span><button type="button" data-unsample="${esc(key(p))}">${unsampleArm === key(p) ? '確定取消？' : '取消登記'}</button></div>`;
-  if (status(p)[0] !== 'ok') return `<div class="sample wait"><span>點齊後才撿大貨樣（目前 ${tot(p)} / ${p.eq} 件）</span></div>`;
+  if (status(p)[0] !== 'ok') {
+    // 短少：所有箱子都點完、確認是廠商少給，可以先撿（會記到更正紀錄給督導看）
+    const st = status(p), shortOk = st[0] === 'mid' && !p.cat && tot(p) >= p.sq && p.eq - tot(p) <= Math.max(10, Math.round(p.eq * 0.2)) && !(S.mode === 'recv' && S.box[key(p)] && !S.flow);
+    return `<div class="sample wait"><span>點齊後才撿大貨樣（目前 ${tot(p)} / ${p.eq} 件）</span>${shortOk ? (shortArm === key(p)
+      ? `<div class="shortconf"><b>確定這項的箱子全部點完、還是少 ${p.eq - tot(p)} 件嗎？</b>按下後會先撿 ${p.sq} 件大貨樣，並記成「短少確認」讓督導和公司去跟廠商核對。<input class="fxin" id="shortnote" placeholder="說明（選填），例如：5 箱都點完，判斷廠商少給" maxlength="120"><span class="row"><button type="button" class="go" data-shortclaim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>確認短少，我來撿大貨樣</button><button type="button" data-shortcancel="">取消</button></span></div>`
+      : `<button type="button" class="shortbtn" data-shortarm="${esc(key(p))}">全部點完但確認短少？先撿大貨樣</button>`) : ''}</div>`;
+  }
   // 這箱還在掃（這項在目前這箱裡）：等按「這箱點完」收尾時再登記，避免邊點邊撿
   if (S.mode === 'recv' && S.box[key(p)] && !S.flow) return `<div class="sample wait"><span>這項已點齊。這箱掃完按「這箱點完」，收尾時再登記撿大貨樣${note}</span></div>`;
   return `<div class="sample call"><span>這項已點齊，需要撿 ${p.sq} 件大貨樣${note}</span><button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button></div>`;
@@ -1353,6 +1361,9 @@ document.addEventListener('click', e => {
   if (e.target.id === 'fxget') { const v = ($('fxno') || {}).value || ''; if (v.trim()) fxLoad(v); return; }
   if (e.target.id === 'fxsend') { fxSend(); return; }
   const fa = e.target.closest('[data-fxa]'); if (fa) { const [i, t, d] = fa.dataset.fxa.split('|'); const o = FX.edit[i]; if (o) { o[t] = Math.max(0, (o[t] || 0) + Number(d)); FX.err = ''; FX.why = ($('fxwhy') || {}).value ?? FX.why; render(); } return; }
+  const sa = e.target.closest('[data-shortarm]'); if (sa) { shortArm = sa.dataset.shortarm; render(); return; }
+  if (e.target.closest('[data-shortcancel]')) { shortArm = ''; render(); return; }
+  const sc = e.target.closest('[data-shortclaim]'); if (sc) { const p = byKey[sc.dataset.shortclaim]; const note = (($('shortnote') || {}).value || '').trim() || '現場確認短少'; shortArm = ''; if (p) claimSample(p, true, note); return; }
   const rb = e.target.closest('[data-rsbox]'); if (rb) { S.rsBox = rb.dataset.rsbox; rsArm = ''; saveUI(); render(); window.scrollTo({top:0, behavior:'smooth'}); return; }
   const ra = e.target.closest('[data-rs]'); if (ra) { const no = ra.dataset.no; if (ra.dataset.rs === 'undo' && rsArm !== no) { rsArm = no; render(); return; } rsArm = ''; rsDo(no, ra.dataset.rs); return; }
   const lt = e.target.closest('[data-lt]'); if (lt) { S.lookTab = lt.dataset.lt; saveUI(); render(); msg(S.lookTab === 'pr' ? '公關品撿貨：掃到的商品會記成公關品（不是點貨）' : S.lookTab === 'rs' ? '補貨上架：輸入箱號後按 Enter；整箱補完才登記' : '查商品：掃碼看商品資料、登記展示品', 'info'); focusScan(); return; }
