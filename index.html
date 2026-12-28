@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-28a</span>
+        <span class="hint" style="align-self:center">版本 2026-12-28b</span>
       </div>
     </aside>
   </section>
@@ -1078,7 +1078,7 @@ function normBox(q){ const m = String(q).trim().match(/^(?:巨\s*-?\s*)?(\d{1,4}
 // 後台的箱子狀態＋這台裝置還沒上傳的登記：{ 箱號: {n, text, at, who, items, wait} }
 function rsBoxes(){
   const out = {}, src = ((server.rs || {}).boxes) || {};
-  Object.keys(src).forEach(no => { const b = src[no]; out[no] = {n:b[0], text:b[1], at:b[2], who:b[3], items:b[4] || [], wait:false}; });
+  Object.keys(src).forEach(no => { const b = src[no]; out[no] = {n:b[0], text:b[1], at:b[2], who:b[3], items:b[4] || [], d:b[5] || 0, wait:false}; });
   Q.rss.forEach(x => { const b = out[x.no]; if (!b) return; if (x.act === 'done') { b.at = x.at.slice(0, 16); b.who = x.who; } else { b.at = ''; b.who = ''; } b.wait = true; });
   return out;
 }
@@ -1103,7 +1103,7 @@ function viewRs(p){
   else if (no) {
     const b = all[no], names = b.items.map(([i, q]) => `<li>${esc((byKey[S.brand + '|' + i] || {}).n || '項次 ' + i)}　<b>${q}</b> 件</li>`).join('') || `<li>${esc(b.text)}</li>`;
     card = `<div class="rscard"><div class="bno">${esc(no)}</div>${b.at ? `<span class="done">已補完上架・${esc(b.who)} ${esc(b.at.slice(5))}${b.wait ? '（上傳中）' : ''}</span>` : '<span class="todo">還在倉庫（未登記補完）</span>'}
-      <ul>${names}</ul><p style="margin:0">共 <b>${b.n}</b> 件${b.items.length > 1 ? '（混箱）' : ''}</p>
+      <ul>${names}</ul><p style="margin:0">可上架 <b>${b.n}</b> 件${b.items.length > 1 ? '（混箱）' : ''}${b.d ? `<br><small>點收時抽出的瑕疵 ${b.d} 件另外放，不算在這箱</small>` : ''}</p>
       <button type="button" class="rsbtn" data-rs="done" data-no="${esc(no)}" ${b.at ? 'disabled' : ''}>這箱已全部補上架</button>
       ${b.at ? `<button type="button" class="rsundo" data-rs="undo" data-no="${esc(no)}">${rsArm === no ? '確定取消這箱的補完登記？' : '登記錯了，取消補完'}</button>` : ''}</div>`;
   } else if (p) {
