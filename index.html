@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-28c</span>
+        <span class="hint" style="align-self:center">版本 2026-12-28d</span>
       </div>
     </aside>
   </section>
@@ -538,7 +538,7 @@ function sampleBox(p){
   if (!p.eq || !p.sq) return '';   // 大貨樣件數 0＝這項不用撿
   const note = p.sn ? `<b class="snote">另外：${esc(p.sn)}</b>` : '';
   if (sampled(p)) return `<div class="sample done"><span>${esc(sampleText(p))}${note}</span><button type="button" data-unsample="${esc(key(p))}">${unsampleArm === key(p) ? '確定取消？' : '取消登記'}</button></div>`;
-  if (status(p)[0] !== 'ok') {
+  if (!sampleReady(p)) {
     // 短少：所有箱子都點完、確認是廠商少給，可以先撿（會記到更正紀錄給督導看）
     const st = status(p), shortOk = st[0] === 'mid' && !p.cat && tot(p) >= p.sq && p.eq - tot(p) <= Math.max(10, Math.round(p.eq * 0.2)) && !(S.mode === 'recv' && S.box[key(p)] && !S.flow);
     return `<div class="sample wait"><span>點齊後才撿大貨樣（目前 ${tot(p)} / ${p.eq} 件）</span>${shortOk ? (shortArm === key(p)
@@ -547,8 +547,11 @@ function sampleBox(p){
   }
   // 這箱還在掃（這項在目前這箱裡）：等按「這箱點完」收尾時再登記，避免邊點邊撿
   if (S.mode === 'recv' && S.box[key(p)] && !S.flow) return `<div class="sample wait"><span>這項已點齊。這箱掃完按「這箱點完」，收尾時再登記撿大貨樣${note}</span></div>`;
-  return `<div class="sample call"><span>這項已點齊，需要撿 ${p.sq} 件大貨樣${note}</span><button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button></div>`;
+  const over = tot(p) > p.eq ? `（實收比應到多 ${tot(p) - p.eq} 件，差異會留給督導確認）` : '';
+  return `<div class="sample call"><span>這項已點齊${over}，需要撿 ${p.sq} 件大貨樣${note}</span><button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button></div>`;
 }
+// 可以撿大貨樣：相符，或點完還多出來（多的件數照樣留在差異給督導看）
+function sampleReady(p){ const t = tot(p); return status(p)[0] === 'ok' || (!p.cat && p.eq > 0 && t > p.eq); }
 function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand + '|' + s.i === k).pop(); return q ? q.v : !!(server.samples || {})[k]; }
 function defInfo(p){
   const k = key(p), o = Object.assign({n:0, q:0, r:[], pq:0, b:[]}, (server.defects || {})[k] || {});
@@ -772,7 +775,7 @@ function find(q, fromKeyboard){
       if (!S.who) { beep(false); msg('請先在上方輸入點貨人名字，再開始掃。', 'err'); stopCam(); $('who').focus(); return; }
       const before = status(p)[0], ty = scanType(p), auto = ty !== S.type;
       add(p, 1, ty); const s = status(p);
-      const callSample = s[0] === 'ok' && before !== 'ok' && p.sq && !sampled(p);
+      const callSample = s[0] === 'ok' && before !== 'ok' && p.sq && !sampled(p);   // 剛好點齊的那一下才提醒；多出來的在商品卡上撿
       render(true, callSample);
       if (!p.eq) { beep(false); msg(p.n + '：不在這批櫃單上，已先記下，請放旁邊並回報。', 'err'); }
       else if (callSample) { beep(true); msg(`${p.n} 已全部點齊！這箱掃完按「這箱點完」，收尾時再登記撿大貨樣。`, 'ok'); }
@@ -903,7 +906,7 @@ function boxFlow(){
     <div class="dbtns"><button type="button" class="go" id="nextbox">繼續清點下一箱</button><button type="button" id="endcount">結束本次清點</button></div></div>`;
 }
 // 這箱裡有哪些品項已經全部點齊（要撿大貨樣）
-function sampleNeed(f){ return (f.items || []).map(x => byKey[S.brand + '|' + x.i]).filter(p => p && p.eq && p.sq && status(p)[0] === 'ok'); }
+function sampleNeed(f){ return (f.items || []).map(x => byKey[S.brand + '|' + x.i]).filter(p => p && p.eq && p.sq && sampleReady(p)); }
 function endCard(){
   const up = id => Q.boxups.some(x => x.id === id);
   return `<div class="flow end"><b>本次清點已結束：共 ${S.done.length} 箱</b>
@@ -1137,7 +1140,7 @@ function viewLook(p){
     <dt>外箱標示</dt><dd>${esc(p.box || '本批未到貨')}</dd>${p.cat ? `<dt>類別</dt><dd>${catChips(p) || '目前沒有應到數量'}</dd><dt>到貨批次</dt><dd>${(p.bat || []).map(b => '第' + esc(b.no) + '批' + (b.note ? ' ' + esc(b.note) : '') + '：' + CATS.filter(t => b[t]).map(t => TN[t] + ' ' + b[t]).join('・')).join('<br>') || '—'}</dd>
     <dt>已掃點貨</dt><dd>${catRows(p).map(r => TN[r.t] + ' ' + r.g + '/' + r.e).join('・') || '尚未點'}（${esc(st[1])}）</dd>`
     : `<dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
-    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd>`}<dt>大貨樣</dt><dd>${sampled(p) ? esc(sampleText(p)) : !p.sq ? '不用撿' : (p.eq ? (status(p)[0] === 'ok' ? '已點齊，尚未登記撿取' : '尚未點齊') : '—')}</dd>
+    <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd>`}<dt>大貨樣</dt><dd>${sampled(p) ? esc(sampleText(p)) : !p.sq ? '不用撿' : (p.eq ? (sampleReady(p) ? '已點齊，尚未登記撿取' : '尚未點齊') : '—')}</dd>
     <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) + ((di.b || []).length ? '；點收箱號 ' + esc(di.b.join('、')) : '') : '無'}</dd>
     <dt>展示品</dt><dd>${si.n ? ['o','g','s','d','c'].filter(t => si[t]).map(t => SRC[t] + ' ' + si[t]).join('・') + ' 件' : '尚未登記'}</dd></dl>
     <div class="postbox"><button type="button" class="bshow" id="showbtn">展示品登記</button>
