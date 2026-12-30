@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-30a</span>
+        <span class="hint" style="align-self:center">版本 2026-12-30b</span>
       </div>
     </aside>
   </section>
@@ -1078,15 +1078,15 @@ function prSide(){
     || '<p class="hint" style="padding:12px">公關品清單還沒建立</p>';
 }
 
-// ---------------- 補貨上架（整箱補完才登記；先只開放進擊的巨人）
-const RS_OPEN = {'巨人': true};
+// ---------------- 補貨上架（整箱補完才登記；12/30 起布丁狗也開放）
+const RS_OPEN = {'巨人': true, '布丁狗': true};
 const rsToday = () => stamp().slice(0, 10);
-// 箱號：輸入 44、044、巨44、巨-044 都算 巨-044
-function normBox(q){ const m = String(q).trim().match(/^(?:巨\s*-?\s*)?(\d{1,4})$/); return m ? '巨-' + m[1].padStart(3, '0') : ''; }
+// 箱號：輸入 44、044、巨44、巨-044 都算 巨-044（布丁狗是 布-044）
+function normBox(q){ const pre = BOXP[S.brand] || '巨'; const m = String(q).trim().match(new RegExp('^(?:' + pre + '\\s*-?\\s*)?(\\d{1,4})$')); return m ? pre + '-' + m[1].padStart(3, '0') : ''; }
 // 後台的箱子狀態＋這台裝置還沒上傳的登記：{ 箱號: {n, text, at, who, items, wait} }
 function rsBoxes(){
-  const out = {}, src = ((server.rs || {}).boxes) || {};
-  Object.keys(src).forEach(no => { const b = src[no]; out[no] = {n:b[0], text:b[1], at:b[2], who:b[3], items:b[4] || [], d:b[5] || 0, wait:false}; });
+  const out = {}, src = ((server.rs || {}).boxes) || {}, pre = (BOXP[S.brand] || '巨') + '-';
+  Object.keys(src).filter(no => no.indexOf(pre) === 0).forEach(no => { const b = src[no]; out[no] = {n:b[0], text:b[1], at:b[2], who:b[3], items:b[4] || [], d:b[5] || 0, wait:false}; });
   Q.rss.forEach(x => { const b = out[x.no]; if (!b) return; if (x.act === 'done') { b.at = x.at.slice(0, 16); b.who = x.who; } else { b.at = ''; b.who = ''; } b.wait = true; });
   return out;
 }
@@ -1103,7 +1103,7 @@ function rsDo(no, act){
   render(true);
 }
 function viewRs(p){
-  const head = `<div class="rshead"><h2>補貨上架</h2><p>一箱商品<b>全部補上架、箱子空了</b>才登記。輸入外箱上的箱號（例如輸入 44 就是 巨-044）後按 Enter，或掃商品條碼看這項還有哪些箱子在倉庫。</p></div>`;
+  const head = `<div class="rshead"><h2>補貨上架</h2><p>一箱商品<b>全部補上架、箱子空了</b>才登記。輸入外箱上的箱號（例如輸入 44 就是 ${BOXP[S.brand] || '巨'}-044）後按 Enter，或掃商品條碼看這項還有哪些箱子在倉庫。</p></div>`;
   if (!RS_OPEN[S.brand]) return head + '<div class="empty"><h2>布丁狗先不用登記補貨</h2><p>目前只開放進擊的巨人。</p></div>';
   const all = rsBoxes(), no = S.rsBox && all[S.rsBox] ? S.rsBox : '';
   let card = '';

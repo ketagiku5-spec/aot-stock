@@ -296,7 +296,7 @@ function draw(){
 document.addEventListener('change', e => { if (e.target.id === 'onlydiff') { onlyDiff = e.target.checked; draw(); } });
 $('reload').addEventListener('click', () => rsMode ? loadRs() : load());
 $('date').addEventListener('change', load);
-$('brand').addEventListener('change', load);
+$('brand').addEventListener('change', () => rsMode ? loadRs() : load());
 
 // ---------------- signature pad
 const cv = $('cv'), ctx = cv.getContext('2d');
@@ -351,14 +351,14 @@ let rsMode = false;
 function setTab(rs){
   rsMode = rs; $('tabsign').setAttribute('aria-pressed', !rs); $('tabrs').setAttribute('aria-pressed', rs);
   $('signwrap').hidden = rs; $('rsout').hidden = !rs;
-  $('brand').disabled = rs; $('date').disabled = rs;
+  $('date').disabled = rs;
   rs ? loadRs() : load();
 }
 async function loadRs(){
   msg('msg', '讀取中…', 'info');
   try {
     if (PRACTICE) { $('rsout').innerHTML = '<p>練習模式沒有補貨資料，請在正式督導頁查看。</p>'; msg('msg', '', ''); return; }
-    const j = await call({action:'rsreport'}); drawRs(j.report); msg('msg', '', '');
+    const j = await call({action:'rsreport', brand:$('brand').value}); drawRs(j.report); msg('msg', '', '');
   } catch(err) {
     if (err.message === 'PIN') { ss('sup.pw', null); pw = ''; showLogin(); msg('loginmsg', '密碼已更換或失效，請重新登入。', 'err'); }
     else msg('msg', '讀取失敗：' + err.message + '（後台若還沒更新到補貨版本，請先重新部署）', 'err');
