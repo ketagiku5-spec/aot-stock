@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-28e</span>
+        <span class="hint" style="align-self:center">版本 2026-12-30a</span>
       </div>
     </aside>
   </section>
@@ -516,6 +516,9 @@ function scanType(p){
   const cs = CATS.filter(t => p.cat[t]);
   return cs.length === 1 ? cs[0] : 'g';
 }
+// 大貨樣優先從備品撿：可用備品＝已掃備品－從備品轉的展示品；不夠的才從大貨撿
+function spareSplit(p){ const c = cnt(p), si = showInfo(p); const av = Math.max(0, c.s - (si.s || 0)); const s = Math.min(p.sq, av); return [s, p.sq - s]; }
+function splitText(p){ const [s, g] = spareSplit(p); return s === p.sq ? `從備品撿 ${s} 件` : s ? `從備品撿 ${s} 件＋從大貨撿 ${g} 件（備品不夠）` : `從大貨撿 ${g} 件（沒有備品）`; }
 function sampleText(p){ const v = (server.samples || {})[key(p)]; return typeof v === 'string' ? v : (v ? '已撿 6 件' : ''); }
 // 大貨樣一定要連線登記：後台同一品項只收第一個人，第二個人會被告知已有人撿，避免重複撿
 let claiming = '', unsampleArm = '', unsampleTimer = 0, shortArm = '';
@@ -524,11 +527,12 @@ async function claimSample(p, v, short){
   if (!S.who) { msg('請先在上方輸入點貨人名字。', 'err'); return; }
   claiming = key(p); render();
   try {
-    const j = await api({action:'sample', sample:Object.assign({id:uid(), brand:p.brand, i:p.i, v, who:S.who, dev:S.dev}, short ? {short:true, note:short} : {})});
+    const split = splitText(p);
+    const j = await api({action:'sample', sample:Object.assign({id:uid(), brand:p.brand, i:p.i, v, who:S.who, dev:S.dev, src: v ? spareSplit(p)[0] : 0}, short ? {short:true, note:short} : {})});
     if (j.state) { server = j.state; LS('server', server); }
     if (!v) msg(`已取消「${p.n}」的大貨樣登記。`, 'info');
     else if (j.taken) { beep(false); msg(`${p.n}：大貨樣已經有人登記（${j.taken}），不用再撿。`, 'info'); }
-    else { beep(true); msg(`已登記由你撿「${p.n}」的大貨樣：請從大貨撿 ${p.sq} 件，另外裝箱標示「大貨樣」${p.sn ? '；另外' + p.sn : ''}。`, 'ok'); }
+    else { beep(true); msg(`已登記由你撿「${p.n}」的大貨樣：請${split}，另外裝箱標示「大貨樣」${p.sn ? '；另外' + p.sn : ''}。`, 'ok'); }
   } catch(e) {
     beep(false);
     msg(e.message === 'PIN' ? '密碼錯誤，請重新設定連線。' : '目前連不上後台，無法登記大貨樣（要連線才能避免兩人重複撿）。請連上網路再按一次。', 'err');
@@ -542,13 +546,13 @@ function sampleBox(p){
     // 短少：所有箱子都點完、確認是廠商少給，可以先撿（會記到更正紀錄給督導看）
     const st = status(p), shortOk = st[0] === 'mid' && !p.cat && tot(p) >= p.sq && p.eq - tot(p) <= Math.max(10, Math.round(p.eq * 0.2)) && !(S.mode === 'recv' && S.box[key(p)] && !S.flow);
     return `<div class="sample wait"><span>點齊後才撿大貨樣（目前 ${tot(p)} / ${p.eq} 件）</span>${shortOk ? (shortArm === key(p)
-      ? `<div class="shortconf"><b>確定這項的箱子全部點完、還是少 ${p.eq - tot(p)} 件嗎？</b>按下後會先撿 ${p.sq} 件大貨樣，並記成「短少確認」讓督導和公司去跟廠商核對。<input class="fxin" id="shortnote" placeholder="說明（選填），例如：5 箱都點完，判斷廠商少給" maxlength="120"><span class="row"><button type="button" class="go" data-shortclaim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>確認短少，我來撿大貨樣</button><button type="button" data-shortcancel="">取消</button></span></div>`
+      ? `<div class="shortconf"><b>確定這項的箱子全部點完、還是少 ${p.eq - tot(p)} 件嗎？</b>按下後會先撿 ${p.sq} 件大貨樣（${splitText(p)}），並記成「短少確認」讓督導和公司去跟廠商核對。<input class="fxin" id="shortnote" placeholder="說明（選填），例如：5 箱都點完，判斷廠商少給" maxlength="120"><span class="row"><button type="button" class="go" data-shortclaim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>確認短少，我來撿大貨樣</button><button type="button" data-shortcancel="">取消</button></span></div>`
       : `<button type="button" class="shortbtn" data-shortarm="${esc(key(p))}">全部點完但確認短少？先撿大貨樣</button>`) : ''}</div>`;
   }
   // 這箱還在掃（這項在目前這箱裡）：等按「這箱點完」收尾時再登記，避免邊點邊撿
   if (S.mode === 'recv' && S.box[key(p)] && !S.flow) return `<div class="sample wait"><span>這項已點齊。這箱掃完按「這箱點完」，收尾時再登記撿大貨樣${note}</span></div>`;
   const over = tot(p) > p.eq ? `（實收比應到多 ${tot(p) - p.eq} 件，差異會留給督導確認）` : '';
-  return `<div class="sample call"><span>這項已點齊${over}，需要撿 ${p.sq} 件大貨樣${note}</span><button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button></div>`;
+  return `<div class="sample call"><span>這項已點齊${over}，需要撿 ${p.sq} 件大貨樣：${splitText(p)}${note}</span><button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button></div>`;
 }
 // 可以撿大貨樣：相符，或點完還多出來（多的件數照樣留在差異給督導看）
 function sampleReady(p){ const t = tot(p); return status(p)[0] === 'ok' || (!p.cat && p.eq > 0 && t > p.eq); }
@@ -632,7 +636,7 @@ function practiceApi(body){
   if (body.cancel) { Object.values(st.shows).forEach(o => { const it = o.list.find(x => x.id === body.cancel.id); if (it) { o[it.src] = Math.max(0, o[it.src] - it.q); o.list = o.list.filter(x => x !== it); } }); }
   const z = n => String(n).padStart(2, '0'), now = new Date();
   let taken = '';
-  if (body.action === 'sample') { const d = body.sample, k = d.brand + '|' + d.i; if (d.v) { if (st.samples[k]) taken = typeof st.samples[k] === 'string' ? st.samples[k] : '已撿 6 件'; else st.samples[k] = '已撿 ' + ((byKey[k] || {}).sq || 6) + ' 件（' + d.who + ' ' + z(now.getMonth() + 1) + '/' + z(now.getDate()) + ' ' + z(now.getHours()) + ':' + z(now.getMinutes()) + '）'; } else delete st.samples[k]; }
+  if (body.action === 'sample') { const d = body.sample, k = d.brand + '|' + d.i; if (d.v) { if (st.samples[k]) taken = typeof st.samples[k] === 'string' ? st.samples[k] : '已撿 6 件'; else { const sq = (byKey[k] || {}).sq || 6, sp = Math.min(sq, Number(d.src) || 0); st.samples[k] = '已撿 ' + sq + ' 件（' + d.who + ' ' + z(now.getMonth() + 1) + '/' + z(now.getDate()) + ' ' + z(now.getHours()) + ':' + z(now.getMinutes()) + '）' + (sp === sq ? '・從備品 ' + sp : sp ? '・從備品 ' + sp + '＋大貨 ' + (sq - sp) : '・從大貨 ' + sq); } } else delete st.samples[k]; }
   st.at = z(now.getHours()) + ':' + z(now.getMinutes()) + ':' + z(now.getSeconds());
   LS('pserver', st);
   return Object.assign({ok:true, acked, prRejected, state:Object.assign({}, st, {pr:{list:plist, picked:st.prPicked}, rs:{boxes:LS('prsboxes') || {}}})}, taken ? {taken} : {});
@@ -899,7 +903,7 @@ function boxFlow(){
     <div class="dbtns"><button type="button" class="go" id="boxup">上傳外箱照片，完成這箱</button><button type="button" id="boxback">回上一步看箱號</button></div></div>`;
   const need = sampleNeed(f), left = need.filter(p => !sampled(p)).length;
   const sam = need.length ? `<div class="fsam"><b>這箱點完後，下面的品項已全部點齊，要撿大貨樣</b>
-    <ul>${need.map(p => `<li><span>${esc(p.n)}（${p.sq} 件）${p.sn ? `<small>另外：${esc(p.sn)}</small>` : ''}</span>${sampled(p) ? `<em>✓ ${esc(sampleText(p))}</em>` : `<button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button>`}</li>`).join('')}</ul>
+    <ul>${need.map(p => `<li><span>${esc(p.n)}（${p.sq} 件：${splitText(p)}）${p.sn ? `<small>另外：${esc(p.sn)}</small>` : ''}</span>${sampled(p) ? `<em>✓ ${esc(sampleText(p))}</em>` : `<button type="button" class="go" data-claim="${esc(key(p))}" ${claiming ? 'disabled' : ''}>${claiming === key(p) ? '登記中…' : '我來撿大貨樣'}</button>`}</li>`).join('')}</ul>
     <p class="hint">按「我來撿」會先登記你的名字，別的手機就不會再提醒同一項。已經有人登記的，會顯示是誰撿的。</p></div>` : '';
   return `<div class="flow ok" role="alert">${stepBar(4)}<b class="fok">第 ${f.local} 箱（箱號 ${esc(f.no)}）已完成</b>
     <p class="fcont">箱紀錄、外箱照片和外箱單 PDF 會自動上傳到後台。</p>${sam}
