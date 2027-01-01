@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2026-12-30b</span>
+        <span class="hint" style="align-self:center">版本 2027-01-01a</span>
       </div>
     </aside>
   </section>
@@ -658,7 +658,8 @@ async function realApi(body){
   return j;
 }
 // 後台明確拒收（資料本身有問題）就不要一直重送卡住後面的資料；密碼錯、忙碌、逾時、網路斷線都算暫時性，會自動重試
-const rejected = e => e.server && e.message !== 'PIN' && !/鎖|lock|忙|逾時|timeout|Exception|Service|服務/i.test(e.message);
+// 「請用掃碼網頁開啟」是網路把 POST 轉成 GET 造成的（資料其實沒送到或已經存了），也當暫時性錯誤重送；後台會用操作ID去重，不會重複
+const rejected = e => e.server && e.message !== 'PIN' && !/鎖|lock|忙|逾時|timeout|Exception|Service|服務|掃碼網頁開啟/i.test(e.message);
 function reject(kind, item, e){
   Q.failed.push({kind, at:stamp(), err:e.message, name:(byKey[item.brand + '|' + item.i] || {}).n || '', id:item.id || item.op});
   if (Q.failed.length > 30) Q.failed = Q.failed.slice(-30);
