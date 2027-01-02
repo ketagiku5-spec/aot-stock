@@ -368,7 +368,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
         <button id="resetcfg">重新設定連線</button>
         <a class="modelink" id="modelink" href="?practice">進入練習模式</a>
         <a class="modelink" href="sup.html" id="suplink">督導簽核</a>
-        <span class="hint" style="align-self:center">版本 2027-01-01a</span>
+        <span class="hint" style="align-self:center">版本 2027-01-02a</span>
       </div>
     </aside>
   </section>
@@ -393,6 +393,8 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height
     <h2 id="dtitle">登記瑕疵 <button type="button" id="dclose" aria-label="關閉">✕</button></h2>
     <p id="dname" style="margin:6px 0 0;font-size:18px;font-weight:700"></p>
     <p class="postnote" id="dpost">瑕疵品仍算在大貨數量裡。文字說明和照片會合併成一份瑕疵單給公司判定，<b>不會改變點收數量</b>。</p>
+    <h3>是大貨還是備品？</h3>
+    <div class="chips" id="dsrc"><button type="button" data-src="bulk">大貨</button><button type="button" data-src="spare">備品</button></div>
     <h3>原因（可複選）</h3>
     <div class="chips" id="dreasons"></div>
     <h3>數量</h3>
@@ -560,7 +562,7 @@ function sampled(p){ const k = key(p); const q = Q.samples.filter(s => s.brand +
 function defInfo(p){
   const k = key(p), o = Object.assign({n:0, q:0, r:[], pq:0, b:[]}, (server.defects || {})[k] || {});
   o.r = o.r.slice();
-  Q.defects.forEach(d => { if (d.brand + '|' + d.i === k) { o.n++; o.q += d.qty; if (d.stage === 'post') o.pq += d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); } });
+  Q.defects.forEach(d => { if (d.brand + '|' + d.i === k) { o.n++; if (d.src === 'spare') { o.sq = (o.sq || 0) + d.qty; return; } o.q += d.qty; if (d.stage === 'post') o.pq += d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); } });
   return o;
 }
 // 展示品：後台已收到的＋還在本機排隊的，扣掉排隊中的作廢
@@ -603,12 +605,12 @@ function practiceApi(body){
   const lg = Object.assign({ops:[], boxes:[], defects:[]}, LS('plog') || {});
   (body.ops || []).forEach(o => { if (CATS.includes(o.t)) lg.ops.push({at:o.at, brand:o.brand, i:o.i, t:o.t, q:o.q, who:o.who}); });
   (body.boxes || []).forEach(b => lg.boxes.push({at:b.at, brand:b.brand, who:b.who, no:b.no, total:b.total, content:b.content, result:b.result}));
-  if (body.defect) { const d = body.defect; lg.defects.push({at:d.at, brand:d.brand, i:d.i, who:d.who, qty:d.qty, reasons:d.reasons, note:d.note, ph:(d.photos || []).length, box:d.box, stage:d.stage}); }
+  if (body.defect) { const d = body.defect; lg.defects.push({at:d.at, brand:d.brand, i:d.i, who:d.who, qty:d.qty, reasons:d.reasons, note:d.note, ph:(d.photos || []).length, box:d.box, stage:d.stage, src:d.src}); }
   if (body.ops || body.boxes || body.defect) { ['ops','boxes','defects'].forEach(k => { if (lg[k].length > 5000) lg[k] = lg[k].slice(-5000); }); LS('plog', lg); }
   (body.ops || []).forEach(o => { acked.push(o.id); const k = o.brand + '|' + o.i, t = st.totals[k] || [0,0], j = {g:0,s:1,v:2,x:3}[o.t]; if (j === undefined) return; while (t.length <= j) t.push(0); t[j] = Math.max(0, t[j] + o.q); st.totals[k] = t; });
   (body.samples || []).forEach(s => { acked.push(s.id); const k = s.brand + '|' + s.i; if (s.v) st.samples[k] = true; else delete st.samples[k]; });
   (body.boxes || []).forEach(b => acked.push(b.id));
-  if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[], pq:0}; o.n++; o.q += d.qty; if (d.stage === 'post') o.pq = (o.pq || 0) + d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
+  if (body.defect) { const d = body.defect, k = d.brand + '|' + d.i, o = st.defects[k] || {n:0, q:0, r:[], pq:0}; o.n++; if (d.src === 'spare') o.sq = (o.sq || 0) + d.qty; else o.q += d.qty; if (d.stage === 'post') o.pq = (o.pq || 0) + d.qty; d.reasons.forEach(r => { if (!o.r.includes(r)) o.r.push(r); }); st.defects[k] = o; }
   if (body.action === 'restock') {   // 練習：箱子清單照正式後台，補完登記只記在本機
     const bx = LS('prsboxes') || {}, rej = [];
     (body.rss || []).forEach(x => { acked.push(x.id); const b = bx[x.no]; const why = !b ? '查無這個箱號' : x.act === 'done' && b[2] ? '這箱已經登記補完' : x.act === 'undo' && !b[2] ? '這箱目前沒有補完的登記' : ''; if (why) rej.push({id:x.id, no:x.no, reason:why}); else if (x.act === 'done') { b[2] = x.at.slice(0, 16); b[3] = x.who; } else { b[2] = ''; b[3] = ''; } });
@@ -1147,7 +1149,7 @@ function viewLook(p){
     <dt>已掃點貨</dt><dd>${catRows(p).map(r => TN[r.t] + ' ' + r.g + '/' + r.e).join('・') || '尚未點'}（${esc(st[1])}）</dd>`
     : `<dt>櫃單數量</dt><dd>${p.eq ? p.eq + ' 件（' + p.eb + ' 箱）' : '—'}</dd>
     <dt>已掃點貨</dt><dd>大貨 ${c.g}・備品 ${c.s}（${esc(st[1])}）</dd>`}<dt>大貨樣</dt><dd>${sampled(p) ? esc(sampleText(p)) : !p.sq ? '不用撿' : (p.eq ? (sampleReady(p) ? '已點齊，尚未登記撿取' : '尚未點齊') : '—')}</dd>
-    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + '）：' + esc(di.r.join('、')) + ((di.b || []).length ? '；點收箱號 ' + esc(di.b.join('、')) : '') : '無'}</dd>
+    <dt>瑕疵紀錄</dt><dd>${di.n ? di.n + ' 筆（大貨 ' + di.q + ' 件' + (di.pq ? '，其中點收後發現 ' + di.pq + ' 件' : '') + (di.sq ? '；備品 ' + di.sq + ' 件' : '') + '）：' + esc(di.r.join('、')) + ((di.b || []).length ? '；點收箱號 ' + esc(di.b.join('、')) : '') : '無'}</dd>
     <dt>展示品</dt><dd>${si.n ? ['o','g','s','d','c'].filter(t => si[t]).map(t => SRC[t] + ' ' + si[t]).join('・') + ' 件' : '尚未登記'}</dd></dl>
     <div class="postbox"><button type="button" class="bshow" id="showbtn">展示品登記</button>
       <p class="hint">拿商品出來展示時登記來源並拍展示照，資料會同步到現場的展示品來源登記表。</p>
@@ -1211,7 +1213,7 @@ function openDefect(stage){
   const p = byKey[S.cur];
   if (!p || p.brand !== S.brand) { beep(false); msg('請先掃要登記瑕疵的商品，再按「登記瑕疵」。', 'err'); return; }
   if (!S.who) { msg(post ? '請先在上方輸入你的名字，再登記瑕疵' : '請先在上方輸入點貨人名字', 'err'); $('who').focus(); return; }
-  D = {p, reasons:[], qty:1, photos:[], post};
+  D = {p, reasons:[], qty:1, photos:[], post, src:'bulk'};
   $('dtitle').firstChild.textContent = post ? '登記瑕疵（點收後發現） ' : '登記瑕疵 ';
   $('dname').textContent = p.n;
   $('dnote').value = ''; $('derr').textContent = '';
@@ -1229,6 +1231,9 @@ function drawDefect(){
   $('derr').textContent = '';
   $('dreasons').innerHTML = REASONS.map(r => `<button type="button" data-r="${r}" aria-pressed="${D.reasons.includes(r)}">${r}</button>`).join('');
   $('dqty').textContent = D.qty;
+  $('dsrc').querySelectorAll('[data-src]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.src === D.src)));
+  $('dpost').innerHTML = D.src === 'spare' ? '這是<b>備品</b>的瑕疵：會從可用備品扣掉，不算在大貨的瑕疵裡。文字說明和照片會合併成一份瑕疵單給公司判定，<b>不會改變點收數量</b>。'
+    : '瑕疵品仍算在大貨數量裡。文字說明和照片會合併成一份瑕疵單給公司判定，<b>不會改變點收數量</b>。';
   $('dphotos').innerHTML = D.photos.map((src, k) => `<div class="ph"><img src="${src}" alt="瑕疵照片 ${k + 1}"><button type="button" data-rm="${k}" aria-label="刪除照片 ${k + 1}">✕</button></div>`).join('')
     + (D.photos.length < 3 ? `<label class="addph" tabindex="0" role="button" id="addphl">＋<span>拍照</span><input type="file" id="dfile" accept="image/*" capture="environment"></label>` : '');
 }
@@ -1247,6 +1252,7 @@ function shrink(file){
 }
 $('sheet').addEventListener('click', e => {
   if (e.target.id === 'sheet' || e.target.id === 'dclose') { closeDefect(); return; }
+  const sc = e.target.closest('[data-src]'); if (sc) { D.src = sc.dataset.src; drawDefect(); return; }
   const r = e.target.closest('[data-r]'); if (r) { const v = r.dataset.r; D.reasons = D.reasons.includes(v) ? D.reasons.filter(x => x !== v) : D.reasons.concat(v); drawDefect(); return; }
   const rm = e.target.closest('[data-rm]'); if (rm) { D.photos.splice(+rm.dataset.rm, 1); drawDefect(); return; }
   if (e.target.id === 'dminus') { D.qty = Math.max(1, D.qty - 1); drawDefect(); }
@@ -1268,10 +1274,10 @@ $('dsend').addEventListener('click', () => {
   if (!D.photos.length) { $('derr').textContent = '請至少拍 1 張照片。'; return; }
   // 瑕疵品仍算在大貨裡：登記只留紀錄，不動點收數量
   saveUI();
-  Q.defects.push({id:uid(), brand:p.brand, i:p.i, qty:D.qty, reasons:D.reasons, note, who:S.who, dev:S.dev, box:D.post ? '' : S.dev + '-' + S.boxNo, at:stamp(), photos:D.photos, stage:D.post ? 'post' : 'recv'});
+  Q.defects.push({id:uid(), brand:p.brand, i:p.i, qty:D.qty, reasons:D.reasons, note, who:S.who, dev:S.dev, box:D.post ? '' : S.dev + '-' + S.boxNo, at:stamp(), photos:D.photos, stage:D.post ? 'post' : 'recv', src:D.src});
   saveQ();
-  const n = D.qty, post = D.post; closeDefect(); render(true);
-  beep(true); msg(`已登記瑕疵：${p.n} ${n} 件${post ? '（點收後發現，大貨數量不變）' : ''}，照片與瑕疵單會自動上傳到後台。`, 'ok');
+  const n = D.qty, post = D.post, spare = D.src === 'spare'; closeDefect(); render(true);
+  beep(true); msg(`已登記瑕疵：${p.n} ${spare ? '備品 ' : ''}${n} 件${post ? '（點收後發現，大貨數量不變）' : ''}，照片與瑕疵單會自動上傳到後台。`, 'ok');
 });
 
 // ---------------- display item (展示品) sheet
